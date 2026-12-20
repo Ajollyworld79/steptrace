@@ -14,6 +14,8 @@ steptrace demo               # a small repo plus a recorded 53-step Claude Code 
 steptrace bisect demo --test "python3 -m unittest -q"
 ```
 
+With Python 3.14 already installed, `pip install agent-steptrace` works too; a virtual environment keeps it apart from your other packages. On PyPI it is called `agent-steptrace`; the command is `steptrace`.
+
 On Windows, write `python` instead of `python3`, and install [Git for Windows](https://gitforwindows.org/). To run it from a clone instead, see [Development](#development).
 
 In the demo, the user asks the agent to stop float drift in an invoicing tool. The agent switches to whole øre with `int(amount * 100)`, which truncates, runs only the CLI tests and reports "Tests pass". `bisect` tests 6 of the session's states in about a second and prints:

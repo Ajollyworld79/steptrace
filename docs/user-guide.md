@@ -9,7 +9,7 @@ Everything works in two places with the same names: the web UI (`steptrace ui`) 
 Install it with [uv](https://docs.astral.sh/uv/) (Python 3.14 is installed automatically), or with pipx on Python 3.14. On PyPI it is called `agent-steptrace`; the command is `steptrace`:
 
 ```sh
-uv tool install agent-steptrace    # or: pipx install agent-steptrace
+uv tool install agent-steptrace    # or: pipx install agent-steptrace, or: pip install agent-steptrace
 steptrace demo               # a sample repository plus a recorded 53-step agent session
 steptrace bisect demo --test "python3 -m unittest -q"
 steptrace ui                 # the same in the browser
