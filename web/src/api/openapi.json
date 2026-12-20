@@ -1,0 +1,2713 @@
+{
+  "components": {
+    "schemas": {
+      "Agent": {
+        "enum": [
+          "claude-code",
+          "codex",
+          "omp",
+          "pi",
+          "copilot",
+          "copilot-cli",
+          "gemini"
+        ],
+        "type": "string"
+      },
+      "AuthStatus": {
+        "properties": {
+          "logged_in": {
+            "title": "Logged In",
+            "type": "boolean"
+          },
+          "password_set": {
+            "title": "Password Set",
+            "type": "boolean"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User"
+          }
+        },
+        "required": [
+          "logged_in",
+          "password_set"
+        ],
+        "title": "AuthStatus",
+        "type": "object"
+      },
+      "BisectInput": {
+        "properties": {
+          "linear": {
+            "default": false,
+            "description": "Test every state and report every change, not just the first.",
+            "title": "Linear",
+            "type": "boolean"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Path to the session's repository, if it has moved since the session ran.",
+            "title": "Repo"
+          },
+          "run": {
+            "cli_positional": true,
+            "default": "latest",
+            "description": "Session: `latest`, `demo`, a full id (codex:<uuid>) or a unique prefix of the session id.",
+            "title": "Run",
+            "type": "string",
+            "ui_choices": "runs"
+          },
+          "runs": {
+            "default": 1,
+            "description": "Runs per state; the majority wins.",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Runs",
+            "type": "integer"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shell command run before the test in each state (e.g. uv sync).",
+            "title": "Setup"
+          },
+          "test": {
+            "description": "Shell command run in the rebuilt repository: exit 0 = good, 125 = skip, anything else = bad. `steptrace tests <id>` suggests some.",
+            "title": "Test",
+            "type": "string",
+            "ui_choices": "tests"
+          },
+          "timeout": {
+            "default": 300,
+            "description": "Seconds per run; a timeout counts as skip.",
+            "minimum": 1.0,
+            "title": "Timeout",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "test"
+        ],
+        "title": "BisectInput",
+        "type": "object"
+      },
+      "BisectOutput": {
+        "properties": {
+          "base_commit": {
+            "title": "Base Commit",
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "context": {
+            "items": {
+              "$ref": "#/components/schemas/StepNote"
+            },
+            "title": "Context",
+            "type": "array"
+          },
+          "culprit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_bad_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Bad Step"
+          },
+          "last_good_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Good Step"
+          },
+          "probes": {
+            "items": {
+              "$ref": "#/components/schemas/Probe"
+            },
+            "title": "Probes",
+            "type": "array"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "found",
+              "no_failure",
+              "fails_at_start",
+              "inconclusive"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup"
+          },
+          "test": {
+            "title": "Test",
+            "type": "string"
+          },
+          "transitions": {
+            "items": {
+              "$ref": "#/components/schemas/Transition"
+            },
+            "title": "Transitions",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "workdir": {
+            "title": "Workdir",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "test",
+          "setup",
+          "repo",
+          "base_commit",
+          "workdir",
+          "result",
+          "probes"
+        ],
+        "title": "BisectOutput",
+        "type": "object"
+      },
+      "Check": {
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "patch",
+              "before",
+              "after",
+              "backup"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "step",
+          "path",
+          "kind",
+          "ok"
+        ],
+        "title": "Check",
+        "type": "object"
+      },
+      "CheckoutInput": {
+        "properties": {
+          "at": {
+            "cli_positional": true,
+            "description": "Step number; files are restored as they were right after this step.",
+            "minimum": 0.0,
+            "title": "At",
+            "type": "integer"
+          },
+          "dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to create the checkout (default: ~/.steptrace/checkouts/<id>-<step>).",
+            "title": "Dir"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Path to the session's repository, if it has moved since the session ran.",
+            "title": "Repo"
+          },
+          "run": {
+            "cli_positional": true,
+            "description": "Session: `latest`, `demo`, a full id (codex:<uuid>) or a unique prefix of the session id.",
+            "title": "Run",
+            "type": "string",
+            "ui_choices": "runs"
+          }
+        },
+        "required": [
+          "run",
+          "at"
+        ],
+        "title": "CheckoutInput",
+        "type": "object"
+      },
+      "CheckoutOutput": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "attention": {
+            "items": {
+              "$ref": "#/components/schemas/StepFidelity"
+            },
+            "title": "Attention",
+            "type": "array"
+          },
+          "base_commit": {
+            "title": "Base Commit",
+            "type": "string"
+          },
+          "deleted": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Deleted",
+            "type": "array"
+          },
+          "dir": {
+            "title": "Dir",
+            "type": "string"
+          },
+          "opaque_steps": {
+            "title": "Opaque Steps",
+            "type": "integer"
+          },
+          "outside_repo": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outside Repo",
+            "type": "array"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown",
+            "type": "array"
+          },
+          "written": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Written",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dir",
+          "repo",
+          "base_commit",
+          "at",
+          "written",
+          "deleted",
+          "unknown",
+          "outside_repo",
+          "attention",
+          "opaque_steps"
+        ],
+        "title": "CheckoutOutput",
+        "type": "object"
+      },
+      "DemoInput": {
+        "properties": {},
+        "title": "DemoInput",
+        "type": "object"
+      },
+      "DemoOutput": {
+        "properties": {
+          "bug_step": {
+            "title": "Bug Step",
+            "type": "integer"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "session_file": {
+            "title": "Session File",
+            "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "test": {
+            "title": "Test",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "session_file",
+          "run_id",
+          "steps",
+          "bug_step",
+          "test"
+        ],
+        "title": "DemoOutput",
+        "type": "object"
+      },
+      "Diagnostics": {
+        "description": "Self-healing layers 1-2: what the adapter skipped or did not recognise.",
+        "properties": {
+          "abandoned_entries": {
+            "default": 0,
+            "title": "Abandoned Entries",
+            "type": "integer"
+          },
+          "adapter_spec": {
+            "title": "Adapter Spec",
+            "type": "string"
+          },
+          "missing_fields": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Missing Fields",
+            "type": "object"
+          },
+          "unknown_entry_types": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Unknown Entry Types",
+            "type": "object"
+          },
+          "unknown_fields": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Unknown Fields",
+            "type": "object"
+          },
+          "unparsable_lines": {
+            "default": 0,
+            "title": "Unparsable Lines",
+            "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "version_tested": {
+            "default": true,
+            "title": "Version Tested",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "adapter_spec"
+        ],
+        "title": "Diagnostics",
+        "type": "object"
+      },
+      "DoctorInput": {
+        "properties": {
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "cli_positional": true,
+            "description": "Only this session (default: all sessions).",
+            "title": "Run",
+            "ui_choices": "runs"
+          },
+          "verify": {
+            "default": false,
+            "description": "Also rebuild each session's files (slower; needs the repos).",
+            "title": "Verify",
+            "type": "boolean"
+          }
+        },
+        "title": "DoctorInput",
+        "type": "object"
+      },
+      "DoctorOutput": {
+        "properties": {
+          "drift": {
+            "items": {
+              "$ref": "#/components/schemas/DriftEntry"
+            },
+            "title": "Drift",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DoctorRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "drift"
+        ],
+        "title": "DoctorOutput",
+        "type": "object"
+      },
+      "DoctorRow": {
+        "description": "Contains no titles, paths or content, so it can be shared in a bug report.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Agent"
+          },
+          "failed_checks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Checks"
+          },
+          "file_changes": {
+            "title": "File Changes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "rebuild": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebuild"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "unknown_entry_types": {
+            "title": "Unknown Entry Types",
+            "type": "integer"
+          },
+          "unknown_fields": {
+            "title": "Unknown Fields",
+            "type": "integer"
+          },
+          "unknown_files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown Files"
+          },
+          "unparsable_lines": {
+            "title": "Unparsable Lines",
+            "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "version_tested": {
+            "title": "Version Tested",
+            "type": "boolean"
+          },
+          "warnings": {
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "version",
+          "version_tested",
+          "steps",
+          "file_changes",
+          "unknown_entry_types",
+          "unknown_fields",
+          "unparsable_lines",
+          "warnings"
+        ],
+        "title": "DoctorRow",
+        "type": "object"
+      },
+      "DriftEntry": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Agent"
+          },
+          "entry_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Entry Types",
+            "type": "array"
+          },
+          "fields": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "agent",
+          "version",
+          "entry_types",
+          "fields"
+        ],
+        "title": "DriftEntry",
+        "type": "object"
+      },
+      "FidelityStatus": {
+        "enum": [
+          "ok",
+          "uncertain",
+          "mismatch",
+          "opaque"
+        ],
+        "type": "string"
+      },
+      "FileDiff": {
+        "properties": {
+          "diff": {
+            "title": "Diff",
+            "type": "string"
+          },
+          "op": {
+            "title": "Op",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "op",
+          "diff"
+        ],
+        "title": "FileDiff",
+        "type": "object"
+      },
+      "FileEffect": {
+        "properties": {
+          "added": {
+            "default": 0,
+            "title": "Added",
+            "type": "integer"
+          },
+          "after_known": {
+            "default": false,
+            "title": "After Known",
+            "type": "boolean"
+          },
+          "before_known": {
+            "default": false,
+            "title": "Before Known",
+            "type": "boolean"
+          },
+          "move_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move To"
+          },
+          "op": {
+            "enum": [
+              "add",
+              "update",
+              "delete",
+              "move"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "removed": {
+            "default": 0,
+            "title": "Removed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "op"
+        ],
+        "title": "FileEffect",
+        "type": "object"
+      },
+      "FolderInfo": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Agent"
+          },
+          "exists": {
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "logs": {
+            "description": "Session log files in the folder.",
+            "title": "Logs",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "source": {
+            "description": "\"default\", the environment variable that points there, \"found\" (another place the agent has used) or \"added\".",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "path",
+          "source",
+          "exists",
+          "logs"
+        ],
+        "title": "FolderInfo",
+        "type": "object"
+      },
+      "FoldersInput": {
+        "properties": {
+          "add": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Also read sessions from this folder.",
+            "title": "Add"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Agent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose sessions are in the folder (for --add)."
+          },
+          "remove": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stop reading a folder added before.",
+            "title": "Remove"
+          }
+        },
+        "title": "FoldersInput",
+        "type": "object"
+      },
+      "FoldersOutput": {
+        "properties": {
+          "folders": {
+            "items": {
+              "$ref": "#/components/schemas/FolderInfo"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "required": [
+          "folders"
+        ],
+        "title": "FoldersOutput",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "JobStarted": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "JobStarted",
+        "type": "object"
+      },
+      "LoginInput": {
+        "properties": {
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "password"
+        ],
+        "title": "LoginInput",
+        "type": "object"
+      },
+      "LsInput": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Agent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only this agent."
+          },
+          "limit": {
+            "default": 20,
+            "description": "Maximum number of sessions.",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only sessions whose cwd contains this.",
+            "title": "Project"
+          }
+        },
+        "title": "LsInput",
+        "type": "object"
+      },
+      "LsOutput": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunSummary"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs",
+          "total"
+        ],
+        "title": "LsOutput",
+        "type": "object"
+      },
+      "OperationInfo": {
+        "properties": {
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "long_running": {
+            "default": false,
+            "title": "Long Running",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output_schema": {
+            "additionalProperties": true,
+            "title": "Output Schema",
+            "type": "object"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "summary",
+          "input_schema",
+          "output_schema"
+        ],
+        "title": "OperationInfo",
+        "type": "object"
+      },
+      "PasswordInput": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "password"
+        ],
+        "title": "PasswordInput",
+        "type": "object"
+      },
+      "Probe": {
+        "properties": {
+          "cached": {
+            "default": false,
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "flaky": {
+            "default": false,
+            "title": "Flaky",
+            "type": "boolean"
+          },
+          "inexact": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inexact",
+            "type": "array"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/Verdict"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "output": {
+            "default": "",
+            "title": "Output",
+            "type": "string"
+          },
+          "seconds": {
+            "default": 0,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "state": {
+            "title": "State",
+            "type": "integer"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "state",
+          "step",
+          "verdict",
+          "outcomes"
+        ],
+        "title": "Probe",
+        "type": "object"
+      },
+      "Run": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Agent"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/StepCounts"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "diagnostics": {
+            "$ref": "#/components/schemas/Diagnostics"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "git_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Branch"
+          },
+          "git_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Commit"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "parent_session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Session Id"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "short_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Id"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source_path": {
+            "title": "Source Path",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "thread_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Source"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "session_id",
+          "source_path",
+          "size_bytes",
+          "steps",
+          "counts",
+          "diagnostics"
+        ],
+        "title": "Run",
+        "type": "object"
+      },
+      "RunSummary": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Agent"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "git_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Branch"
+          },
+          "git_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git Commit"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "parent_session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Session Id"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "short_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Id"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source_path": {
+            "title": "Source Path",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "thread_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Source"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "session_id",
+          "source_path",
+          "size_bytes"
+        ],
+        "title": "RunSummary",
+        "type": "object"
+      },
+      "ShowInput": {
+        "properties": {
+          "edits_only": {
+            "default": false,
+            "description": "Only steps that change files.",
+            "title": "Edits Only",
+            "type": "boolean"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only steps whose tool, summary or file paths contain this.",
+            "title": "Filter"
+          },
+          "run": {
+            "cli_positional": true,
+            "default": "latest",
+            "description": "Session: `latest`, `demo`, a full id (codex:<uuid>) or a unique prefix of the session id.",
+            "title": "Run",
+            "type": "string",
+            "ui_choices": "runs"
+          }
+        },
+        "title": "ShowInput",
+        "type": "object"
+      },
+      "SideEffects": {
+        "enum": [
+          "none",
+          "files",
+          "opaque",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "SourceRef": {
+        "description": "Where a step's raw entry lives in the agent's log, for lazy full-detail reads.",
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "length": {
+            "title": "Length",
+            "type": "integer"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line",
+          "offset",
+          "length"
+        ],
+        "title": "SourceRef",
+        "type": "object"
+      },
+      "Step": {
+        "properties": {
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "effects": {
+            "items": {
+              "$ref": "#/components/schemas/FileEffect"
+            },
+            "title": "Effects",
+            "type": "array"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StepKind"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "side_effects": {
+            "$ref": "#/components/schemas/SideEffects",
+            "default": "none"
+          },
+          "sidechain": {
+            "default": false,
+            "title": "Sidechain",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRef"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ok",
+                  "error"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool"
+          }
+        },
+        "required": [
+          "index",
+          "kind"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "StepCounts": {
+        "properties": {
+          "errors": {
+            "default": 0,
+            "title": "Errors",
+            "type": "integer"
+          },
+          "file_changes": {
+            "default": 0,
+            "title": "File Changes",
+            "type": "integer"
+          },
+          "files_touched": {
+            "default": 0,
+            "title": "Files Touched",
+            "type": "integer"
+          },
+          "opaque_steps": {
+            "default": 0,
+            "title": "Opaque Steps",
+            "type": "integer"
+          },
+          "steps": {
+            "default": 0,
+            "title": "Steps",
+            "type": "integer"
+          },
+          "tool_calls": {
+            "default": 0,
+            "title": "Tool Calls",
+            "type": "integer"
+          }
+        },
+        "title": "StepCounts",
+        "type": "object"
+      },
+      "StepDetail": {
+        "properties": {
+          "diffs": {
+            "items": {
+              "$ref": "#/components/schemas/FileDiff"
+            },
+            "title": "Diffs",
+            "type": "array"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "raw": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Raw",
+            "type": "array"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "step": {
+            "$ref": "#/components/schemas/Step"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "title": "StepDetail",
+        "type": "object"
+      },
+      "StepFidelity": {
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FidelityStatus"
+          }
+        },
+        "required": [
+          "index",
+          "status"
+        ],
+        "title": "StepFidelity",
+        "type": "object"
+      },
+      "StepInput": {
+        "properties": {
+          "index": {
+            "cli_positional": true,
+            "description": "Step number from `steptrace show`.",
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "run": {
+            "cli_positional": true,
+            "description": "Session: `latest`, `demo`, a full id (codex:<uuid>) or a unique prefix of the session id.",
+            "title": "Run",
+            "type": "string",
+            "ui_choices": "runs"
+          }
+        },
+        "required": [
+          "run",
+          "index"
+        ],
+        "title": "StepInput",
+        "type": "object"
+      },
+      "StepKind": {
+        "enum": [
+          "user",
+          "assistant",
+          "reasoning",
+          "tool",
+          "file_change",
+          "event"
+        ],
+        "type": "string"
+      },
+      "StepNote": {
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "kind",
+          "text"
+        ],
+        "title": "StepNote",
+        "type": "object"
+      },
+      "TestCommand": {
+        "properties": {
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "source"
+        ],
+        "title": "TestCommand",
+        "type": "object"
+      },
+      "TestsInput": {
+        "properties": {
+          "run": {
+            "cli_positional": true,
+            "default": "latest",
+            "description": "Session: `latest`, `demo`, a full id (codex:<uuid>) or a unique prefix of the session id.",
+            "title": "Run",
+            "type": "string",
+            "ui_choices": "runs"
+          }
+        },
+        "title": "TestsInput",
+        "type": "object"
+      },
+      "TestsOutput": {
+        "properties": {
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/TestCommand"
+            },
+            "title": "Commands",
+            "type": "array"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "cwd",
+          "commands"
+        ],
+        "title": "TestsOutput",
+        "type": "object"
+      },
+      "Transition": {
+        "properties": {
+          "after_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Step"
+          },
+          "at_step": {
+            "title": "At Step",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "broke",
+              "fixed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "after_step",
+          "at_step"
+        ],
+        "title": "Transition",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "Verdict": {
+        "enum": [
+          "pass",
+          "fail",
+          "skip"
+        ],
+        "type": "string"
+      },
+      "VerifyInput": {
+        "properties": {
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Path to the session's repository, if it has moved since the session ran.",
+            "title": "Repo"
+          },
+          "run": {
+            "cli_positional": true,
+            "default": "latest",
+            "description": "Session: `latest`, `demo`, a full id (codex:<uuid>) or a unique prefix of the session id.",
+            "title": "Run",
+            "type": "string",
+            "ui_choices": "runs"
+          }
+        },
+        "title": "VerifyInput",
+        "type": "object"
+      },
+      "VerifyOutput": {
+        "properties": {
+          "base_commit": {
+            "title": "Base Commit",
+            "type": "string"
+          },
+          "base_note": {
+            "title": "Base Note",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "located_by": {
+            "title": "Located By",
+            "type": "string"
+          },
+          "outside_repo": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outside Repo",
+            "type": "array"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepFidelity"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/VerifySummary"
+          }
+        },
+        "required": [
+          "run_id",
+          "repo",
+          "located_by",
+          "base_commit",
+          "base_note",
+          "summary",
+          "checks",
+          "steps",
+          "outside_repo"
+        ],
+        "title": "VerifyOutput",
+        "type": "object"
+      },
+      "VerifySummary": {
+        "properties": {
+          "checks": {
+            "title": "Checks",
+            "type": "integer"
+          },
+          "failed_checks": {
+            "title": "Failed Checks",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "steps": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Steps",
+            "type": "object"
+          },
+          "unknown_files": {
+            "title": "Unknown Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checks",
+          "failed_checks",
+          "files",
+          "unknown_files",
+          "steps"
+        ],
+        "title": "VerifySummary",
+        "type": "object"
+      },
+      "VersionInput": {
+        "properties": {},
+        "title": "VersionInput",
+        "type": "object"
+      },
+      "VersionOutput": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "python": {
+            "title": "Python",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "python"
+        ],
+        "title": "VersionOutput",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "steptrace",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/auth": {
+      "get": {
+        "operationId": "auth_status_api_auth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Status"
+      }
+    },
+    "/api/jobs/{job_id}/events": {
+      "get": {
+        "description": "Server-sent events: progress\u2026, then one result or error.",
+        "operationId": "job_events_api_jobs__job_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Job Events"
+      }
+    },
+    "/api/jobs/{name}": {
+      "post": {
+        "description": "Runs any operation in the background; follow it with GET /api/jobs/{id}/events.",
+        "operationId": "start_job_api_jobs__name__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Job"
+      }
+    },
+    "/api/login": {
+      "post": {
+        "operationId": "login_api_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login"
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "operationId": "logout_api_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout"
+      }
+    },
+    "/api/ops": {
+      "get": {
+        "operationId": "list_operations_api_ops_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OperationInfo"
+                  },
+                  "title": "Response List Operations Api Ops Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Operations"
+      }
+    },
+    "/api/ops/bisect": {
+      "post": {
+        "operationId": "bisect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BisectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BisectOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find the first step after which a test fails."
+      }
+    },
+    "/api/ops/checkout": {
+      "post": {
+        "operationId": "checkout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recreate the repository as it was right after a step, in a separate clone."
+      }
+    },
+    "/api/ops/demo": {
+      "post": {
+        "operationId": "demo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create a demo repository and agent session to try steptrace on."
+      }
+    },
+    "/api/ops/doctor": {
+      "post": {
+        "operationId": "doctor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoctorInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "How well steptrace understands each session; shareable without content."
+      }
+    },
+    "/api/ops/folders": {
+      "post": {
+        "operationId": "folders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoldersInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoldersOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Where sessions are read from; add folders the agents' defaults miss."
+      }
+    },
+    "/api/ops/ls": {
+      "post": {
+        "operationId": "ls",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List your coding agents' sessions, newest first."
+      }
+    },
+    "/api/ops/show": {
+      "post": {
+        "operationId": "show",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show a session's timeline: messages, tool calls and file changes."
+      }
+    },
+    "/api/ops/step": {
+      "post": {
+        "operationId": "step",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show one step in full: input, result and diffs."
+      }
+    },
+    "/api/ops/tests": {
+      "post": {
+        "operationId": "tests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestsOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest test commands for bisect: the agent's own, then the repository's."
+      }
+    },
+    "/api/ops/verify": {
+      "post": {
+        "operationId": "verify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rebuild a session's files and check them against what the log can prove."
+      }
+    },
+    "/api/ops/version": {
+      "post": {
+        "operationId": "version",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Show the steptrace version."
+      }
+    },
+    "/api/password": {
+      "post": {
+        "description": "Sets or changes the password; every other browser is logged out.",
+        "operationId": "set_password_api_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Password"
+      }
+    }
+  }
+}

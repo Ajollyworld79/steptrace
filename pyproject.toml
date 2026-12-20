@@ -1,0 +1,80 @@
+[project]
+name = "agent-steptrace"
+version = "0.1.0"
+description = "Find the step that broke it: bisect, verify and rebuild your coding agent's sessions (Claude Code, Codex, Copilot, omp and more)."
+readme = "README.md"
+requires-python = ">=3.14"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Gustav Christensen" }]
+keywords = [
+    "ai-agents", "coding-agents", "git-bisect", "debugging", "claude-code", "codex",
+    "github-copilot", "session-replay",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Debuggers",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "fastapi>=0.168.3",
+    "pydantic>=2.14.4",
+    "rich>=15.0.0",
+    "typer>=0.29.4",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Ajollyworld79/steptrace"
+Documentation = "https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md"
+Issues = "https://github.com/Ajollyworld79/steptrace/issues"
+Author = "https://gustavchristensen.dev/"
+
+[project.scripts]
+steptrace = "steptrace.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+# The built web UI is gitignored, so it has to be force-included as an artifact, in the
+# source distribution too: a wheel built from it has no Node.js to build the UI.
+artifacts = ["src/steptrace/web/static/**"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/steptrace"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+# Fixture logs contain fake /tmp paths as data, and long literal log lines.
+"tests/**" = ["S101", "S105", "S106", "S108", "S603", "S607"]
+"tests/fixtures.py" = ["E501"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

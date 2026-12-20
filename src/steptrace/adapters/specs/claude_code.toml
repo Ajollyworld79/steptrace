@@ -1,0 +1,87 @@
+# Claude Code session logs: ~/.claude/projects/<project>/<session>.jsonl
+# Observed in 2.1.284–2.1.335 (2026-12). Edit this file, not the adapter, when fields move.
+
+[tested]
+min = "2.1.284"
+max = "2.1.335"
+
+[entry_types]
+known = [
+  "user", "assistant", "attachment", "system", "summary",
+  "file-history-snapshot", "queue-operation", "last-prompt", "custom-title", "agent-name",
+  "atis-latch", "api-request-shape", "api-request-blob", "api-request", "cost-state",
+  "mode", "permission-mode", "ai-title", "data-flow-records", "relocated", "tools-used",
+  "file-history-delta",
+]
+
+# Fields seen per entry type; anything else is reported as drift (not an error).
+[known_fields]
+user = [
+  "cwd", "entrypoint", "gitBranch", "isMeta", "isSidechain", "message", "origin", "parentUuid",
+  "permissionDecision", "permissionMode", "promptId", "promptSource", "sandboxed",
+  "serverClassifierContext", "sessionId", "sourceToolAssistantUUID", "sourceToolUseID",
+  "timestamp", "toolUseResult", "turnCompanion", "turnOrigin", "turnPosition", "type",
+  "userType", "uuid", "version", "logicalParentUuid", "isCompactSummary",
+  "isVisibleInTranscriptOnly", "imagePasteIds", "thinkingMetadata", "todos", "agentId",
+  "clientPlatform", "dataFlowOn", "mcpMeta", "rowSource", "sentAtMs", "session_id", "slug",
+  "toolDenialKind", "toolResultScreened", "turnAttributionKey", "turnPromptId",
+]
+assistant = [
+  "advisorModel", "apiBlockIndex", "attributionMcpServer", "attributionMcpTool",
+  "attributionPlugin", "attributionSkill", "cwd", "effort", "entrypoint", "gitBranch",
+  "isSidechain", "message", "parentUuid", "perTurnEffort", "requestId", "requestRef",
+  "requestedModel", "serverClassifierRequest", "sessionId", "thinkingDisplay",
+  "thinkingDurationMs", "timestamp", "type", "userType", "uuid", "version", "wireToolInputs",
+  "logicalParentUuid", "isApiErrorMessage", "agentId", "dataFlowOn", "madeBy",
+  "promptCacheRequested", "session_id", "slug", "toolInputStreamMs", "wireIngestContext",
+]
+system = [
+  "cwd", "entrypoint", "gitBranch", "hasOutput", "hookAdditionalContext", "hookCount",
+  "hookErrors", "hookInfos", "isSidechain", "level", "parentUuid", "preventedContinuation",
+  "sessionId", "stopReason", "subtype", "timestamp", "toolUseID", "type", "userType", "uuid",
+  "version", "logicalParentUuid", "content", "isMeta", "compactMetadata", "agentId",
+  "commandRun", "dataFlowOn", "durationMs", "failedHookErrorIndexes", "messageCount",
+  "session_id", "slug",
+]
+
+# Field paths with fallbacks, tried in order.
+[paths]
+uuid = ["uuid"]
+parent = ["parentUuid", "logicalParentUuid"]
+session_id = ["sessionId"]
+timestamp = ["timestamp"]
+cwd = ["cwd"]
+git_branch = ["gitBranch"]
+version = ["version"]
+sidechain = ["isSidechain"]
+is_meta = ["isMeta"]
+content = ["message.content"]
+tool_result = ["toolUseResult"]
+custom_title = ["customTitle"]
+ai_title = ["aiTitle"]
+last_prompt = ["lastPrompt"]
+# Inside a file-edit tool's toolUseResult (falling back to the tool_use input).
+edit_path = ["filePath", "file_path", "notebook_path"]
+edit_before = ["originalFile", "originalFileContents"]
+edit_after = ["content"]
+edit_patch = ["structuredPatch"]
+edit_kind = ["type"]
+edit_input_content = ["content"]
+# File-history backups (~/.claude/file-history/<session>/<backupFileName>).
+snapshot_backups = ["snapshot.trackedFileBackups"]
+delta_path = ["trackingPath"]
+delta_backup = ["backup"]
+backup_file = ["backupFileName"]
+backup_time = ["backupTime"]
+
+# Side-effect class per tool; a trailing * matches a prefix.
+[tools]
+files = ["Edit", "MultiEdit", "Write", "NotebookEdit"]
+opaque = ["Bash"]
+none = [
+  "Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "TodoWrite", "ToolSearch",
+  "BashOutput", "KillShell", "KillBash", "Skill", "ExitPlanMode", "EnterPlanMode",
+  "AskUserQuestion", "SendUserFile", "ListMcpResourcesTool", "ReadMcpResourceTool",
+  "mcp__ccd_turn__*", "mcp__plugin_context-mode_context-mode__ctx_search",
+]
+unknown = ["Task", "Agent", "mcp__*"]

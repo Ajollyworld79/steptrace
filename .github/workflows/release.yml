@@ -1,0 +1,38 @@
+name: Release
+
+# Pushing a tag `v<version>` checks, builds and publishes that version to PyPI. Publishing
+# uses PyPI trusted publishing (project agent-steptrace, workflow release.yml, environment pypi),
+# so no token is stored anywhere.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/agent-steptrace/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v7
+      - name: The tag matches the version in pyproject.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, version $version"; exit 1; }
+      - run: scripts/check.sh
+      - name: Build the sdist and the wheel from it
+        run: |
+          rm -rf dist
+          uv build
+          unzip -l dist/*.whl | grep -q steptrace/web/static/index.html
+      - uses: pypa/gh-action-pypi-publish@release/v1

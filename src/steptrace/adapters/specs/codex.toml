@@ -1,0 +1,76 @@
+# Codex session logs: ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl
+# Observed in 0.135–0.154 (2026-12). Edit this file, not the adapter, when fields move.
+#
+# Entry types are "<line type>" or "<line type>:<payload type>"; event_msg item_completed
+# events are "item:<item type>".
+
+[tested]
+min = "0.135"
+max = "0.154"
+
+[entry_types]
+known = [
+  "session_meta", "turn_context", "world_state", "compacted", "token_usage_record",
+  "response_item:tool_search_call", "response_item:tool_search_output",
+  "response_item:image_generation_call",
+  "response_item:message", "response_item:reasoning",
+  "response_item:custom_tool_call", "response_item:custom_tool_call_output",
+  "response_item:function_call", "response_item:function_call_output",
+  "response_item:web_search_call", "response_item:local_shell_call",
+  "event_msg:item_completed", "event_msg:token_count", "event_msg:task_started",
+  "event_msg:task_complete", "event_msg:thread_goal_updated",
+  "event_msg:thread_settings_applied", "event_msg:turn_aborted",
+  "event_msg:user_message", "event_msg:agent_message", "event_msg:agent_reasoning",
+  "item:UserMessage", "item:AgentMessage", "item:Reasoning", "item:FileChange",
+  "item:CommandExecution", "item:McpToolCall", "item:WebSearch", "item:ImageView",
+  "item:Plan", "item:ContextCompaction", "item:Extension",
+]
+
+[known_fields]
+"session_meta" = [
+  "session_id", "id", "timestamp", "cwd", "originator", "cli_version", "source",
+  "thread_source", "model_provider", "history_mode", "git", "base_instructions",
+  "dynamic_tools", "context_window", "multi_agent_version", "parent_thread_id",
+  "subagent_history_start_ordinal", "instructions",
+]
+"item:FileChange" = ["type", "id", "changes", "status", "stdout", "stderr"]
+"item:CommandExecution" = [
+  "type", "id", "process_id", "command", "cwd", "parsed_cmd", "source", "status", "stdout",
+  "stderr", "aggregated_output", "exit_code", "duration", "formatted_output",
+]
+
+[paths]
+# A thread's own id; subagent and guardian threads share session_id with their parent.
+session_id = ["payload.id", "payload.session_id"]
+parent_session = ["payload.parent_thread_id"]
+thread_source = ["payload.thread_source"]
+cwd = ["payload.cwd"]
+version = ["payload.cli_version"]
+git_commit = ["payload.git.commit_hash"]
+git_branch = ["payload.git.branch"]
+started = ["payload.timestamp", "timestamp"]
+timestamp = ["timestamp"]
+call_id = ["call_id"]
+item = ["payload.item"]
+changes = ["changes"]
+change_kind = ["type"]
+change_diff = ["unified_diff"]
+change_content = ["content"]
+change_move = ["move_path"]
+command = ["command"]
+exit_code = ["exit_code"]
+
+# A tool output starting with one of these means the call failed and changed nothing.
+[errors]
+output_prefixes = ["apply_patch verification failed"]
+
+# Side-effect class per tool call name; a trailing * matches a prefix.
+[tools]
+files = ["apply_patch"]
+opaque = ["exec", "exec_command", "shell", "js", "local_shell", "write_stdin", "run"]
+none = [
+  "wait", "sleep", "update_plan", "view_image", "web_search", "search_openai_docs",
+  "fetch_openai_doc", "request_user_input_async", "update_goal", "load_workspace_dependencies",
+  "ctx_search", "ctx_index", "ctx_fetch_and_index",
+]
+unknown = ["ctx_execute", "ctx_execute_file", "ctx_batch_execute"]

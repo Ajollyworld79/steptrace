@@ -1,0 +1,109 @@
+# GitHub Copilot agent mode in VS Code: workspaceStorage/<hash>/chatSessions/<session>.json(l)
+# with the file edits in workspaceStorage/<hash>/chatEditingSessions/<session>/state.json.
+# Observed with Copilot Chat 0.31–0.38 (chat format version 3, editing state version 2),
+# 2026-12. Edit this file, not the adapter, when fields move.
+
+[tested]
+min = "0.31"
+max = "0.38"
+
+# Entry types: the session, each request, and each response part's `kind` (markdown parts
+# have none and count as markdownContent).
+[entry_types]
+known = [
+  "session", "request", "markdownContent", "thinking", "toolInvocationSerialized",
+  "textEditGroup", "undoStop", "codeblockUri", "inlineReference", "prepareToolInvocation",
+  "progressTaskSerialized", "progressMessage", "mcpServersStarting", "confirmation",
+  "elicitationSerialized", "questionCarousel", "warning", "command", "editing",
+]
+
+# Fields seen per entry type; anything else is reported as drift (not an error).
+[known_fields]
+session = [
+  "version", "requesterUsername", "requesterAvatarIconUri", "responderUsername",
+  "responderAvatarIconUri", "initialLocation", "requests", "sessionId", "creationDate",
+  "lastMessageDate", "customTitle", "isImported", "hasPendingEdits", "mode", "selectedModel",
+  "inputState", "inputText", "attachments", "selections", "contrib", "pendingRequests",
+]
+request = [
+  "requestId", "message", "variableData", "response", "result", "followups", "isCanceled",
+  "agent", "contentReferences", "codeCitations", "timestamp", "confirmation",
+  "editedFileEvents", "modelId", "responseId", "modelState", "responseMarkdownInfo",
+  "timeSpentWaiting",
+]
+markdownContent = [
+  "kind", "value", "isTrusted", "supportThemeIcons", "supportHtml", "supportAlertSyntax",
+  "baseUri", "uris",
+]
+thinking = ["kind", "value", "id", "metadata", "generatedTitle"]
+toolInvocationSerialized = [
+  "kind", "toolId", "toolCallId", "invocationMessage", "pastTenseMessage", "originMessage",
+  "isConfirmed", "isComplete", "resultDetails", "toolSpecificData", "source", "presentation",
+  "generatedTitle", "fromSubAgent", "subAgentInvocationId",
+]
+textEditGroup = ["kind", "uri", "edits", "done"]
+undoStop = ["kind", "id"]
+# Older editing states also keep a linear undo history.
+editing = [
+  "version", "sessionId", "initialFileContents", "recentSnapshot", "timeline",
+  "linearHistory", "linearHistoryIndex",
+]
+
+# Field paths with fallbacks, tried in order.
+[paths]
+session_id = ["sessionId"]
+title = ["customTitle"]
+created = ["creationDate"]
+last_message = ["lastMessageDate"]
+requests = ["requests"]
+request_id = ["requestId"]
+request_time = ["timestamp"]
+message = ["message.text"]
+response = ["response"]
+version = ["agent.extensionVersion"]
+tool = ["toolId"]
+call_id = ["toolCallId"]
+invocation = ["invocationMessage.value", "invocationMessage"]
+past_tense = ["pastTenseMessage.value", "pastTenseMessage"]
+command = ["toolSpecificData.commandLine.original", "toolSpecificData.command"]
+result_error = ["resultDetails.isError"]
+uri = ["uri"]
+text = ["value", "content.value", "content"]
+stop_id = ["id"]
+# In the editing state.
+operations = ["timeline.operations"]
+baselines = ["timeline.fileBaselines"]
+checkpoints = ["timeline.checkpoints"]
+# In workspace.json.
+folder = ["folder"]
+workspace = ["workspace", "configuration"]
+
+# Side-effect class per tool id; a trailing * matches a prefix. File tools' edits are logged
+# as textEditGroup parts and in the editing state, and show as their own steps.
+[tools]
+files = [
+  "copilot_replaceString", "copilot_multiReplaceString", "copilot_createFile",
+  "copilot_applyPatch", "copilot_insertEdit", "copilot_editFiles", "copilot_editNotebook",
+  "copilot_createNewJupyterNotebook", "vscode_editFile_internal",
+]
+opaque = [
+  "run_in_terminal", "copilot_runInTerminal", "create_and_run_task", "run_task",
+  "copilot_runTests", "runTests", "install_python_packages", "configure_python_environment",
+  "copilot_runNotebookCell", "runSubagent", "copilot_runVscodeCommand", "run_vscode_command",
+  "create_virtual_environment", "copilot_createNewWorkspace",
+  "mcp_pylance_mcp_s_pylanceRunCodeSnippet",
+]
+none = [
+  "copilot_readFile", "copilot_findTextInFiles", "copilot_findFiles", "copilot_listDirectory",
+  "copilot_getErrors", "copilot_fetchWebPage", "vscode_fetchWebPage_internal",
+  "copilot_searchCodebase", "copilot_memory", "copilot_askQuestions",
+  "copilot_openSimpleBrowser", "copilot_createDirectory", "copilot_getChangedFiles",
+  "copilot_think", "copilot_searchWorkspaceSymbols", "copilot_listCodeUsages",
+  "copilot_githubRepo", "copilot_getTerminalOutput", "get_terminal_output",
+  "manage_todo_list", "get_python_executable_details", "get_python_environment_details",
+  "terminal_last_command", "terminal_selection", "copilot_getVSCodeAPI",
+  "copilot_getProjectSetupInfo", "copilot_testFailure", "copilot_readNotebookCellOutput",
+  "copilot_getNotebookSummary", "copilot_findTestFiles", "copilot_switchAgent",
+  "mcp_pylance_mcp_s_pylanceFileSyntaxErrors", "mcp_pylance_mcp_s_pylanceSyntaxErrors",
+]
+unknown = ["mcp_*"]

@@ -1,0 +1,244 @@
+# GitHub Copilot CLI session logs: <COPILOT_HOME or ~/.copilot>/session-state/<session>/events.jsonl
+# (older versions: session-state/<session>.jsonl). Every line is {type, id, timestamp, parentId,
+# data}.
+#
+# Tested range: the event schema is the one github/copilot-sdk generates for CLI 1.0.129
+# (copilotCliVersion "1.0.129-5"); the `edit` tool schema (path, old_str, new_str) is documented
+# against 1.0.73 (github/copilot-cli#5736). The adapter is written for that span. Sessions on this
+# machine record `copilotVersion: "unknown"` (a VS Code agent host session), so the tool argument
+# shapes (`create`, `apply_patch`, `str_replace_editor`) are taken from the schema and the issue
+# reports, not from a real log. Edit this file, not the adapter, when fields move.
+
+[tested]
+min = "1.0.73"
+max = "1.0.129"
+
+[entry_types]
+known = [
+  "abort", "agent_completed", "agent_idle", "assistant.fusion_phase_activity",
+  "assistant.fusion_phase_completed", "assistant.fusion_phase_failed",
+  "assistant.fusion_phase_started", "assistant.idle", "assistant.intent", "assistant.message",
+  "assistant.message_delta", "assistant.message_start", "assistant.reasoning",
+  "assistant.reasoning_delta", "assistant.server_tool_progress",
+  "assistant.service_tier_wait", "assistant.streaming_delta", "assistant.tool_call_delta",
+  "assistant.turn_end", "assistant.turn_start", "assistant.usage",
+  "auto_mode_recovery.outcome", "auto_mode_recovery_consent.completed",
+  "auto_mode_recovery_consent.requested", "auto_mode_switch.completed",
+  "auto_mode_switch.requested", "capabilities.changed", "command.completed",
+  "command.execute", "command.queued", "commands.changed", "elicitation.completed",
+  "elicitation.requested", "exit_plan_mode.completed", "exit_plan_mode.requested",
+  "external_tool.completed", "external_tool.requested", "hook.end", "hook.progress",
+  "hook.start", "human_response.recorded", "ide.add_file_reference", "ide.connection_changed",
+  "ide.elicitation_complete", "ide.selection_changed", "instruction.update",
+  "instruction_discovered", "mcp.headers_refresh_completed", "mcp.headers_refresh_required",
+  "mcp.oauth_completed", "mcp.oauth_recovery_completed", "mcp.oauth_required",
+  "mcp.prompts.list_changed", "mcp.resources.list_changed", "mcp.tools.list_changed",
+  "mcp_app.tool_call_complete", "model.call_failure", "model.call_finished",
+  "new_inbox_message", "next_action_prediction.changed", "pending_messages.modified",
+  "permission.completed", "permission.requested", "sampling.completed", "sampling.requested",
+  "session.auto_mode_resolved", "session.auto_tier_recommendation",
+  "session.auto_tier_switch_failed", "session.autopilot_objective_changed",
+  "session.autopilot_stopped", "session.background_tasks_changed", "session.binary_asset",
+  "session.canvas.closed", "session.canvas.opened", "session.canvas.recorded",
+  "session.canvas.registry_changed", "session.canvas.removed", "session.canvas.unavailable",
+  "session.compaction_complete", "session.compaction_start", "session.compaction_summarized",
+  "session.completion_receipt", "session.context_changed", "session.context_cleared",
+  "session.custom_agents_updated", "session.custom_notification", "session.error",
+  "session.escalated", "session.escalation_reset", "session.extensions.attachments_pushed",
+  "session.extensions_loaded", "session.feedback_nudge", "session.fusion_completed",
+  "session.fusion_feedback_completed", "session.fusion_feedback_detail_submitted",
+  "session.fusion_feedback_requested", "session.fusion_resolved",
+  "session.fusion_route_failed", "session.fusion_route_started", "session.handoff",
+  "session.idle", "session.indexed_search", "session.info", "session.journal_link",
+  "session.managed_plugin_progress", "session.managed_settings_enforced",
+  "session.managed_settings_resolved", "session.mcp_server_needs_reconnect",
+  "session.mcp_server_removed", "session.mcp_server_status_changed",
+  "session.mcp_server_tools_loaded", "session.mcp_servers_loaded", "session.mode_changed",
+  "session.mode_notice_delivered", "session.model_change", "session.model_deselected",
+  "session.permission_recovery", "session.permissions_changed", "session.plan_changed",
+  "session.quota_observation", "session.remote_steerable_changed", "session.resume",
+  "session.sandbox_state_changed", "session.schedule_cancelled", "session.schedule_created",
+  "session.schedule_rearmed", "session.sensitivity_label_observation",
+  "session.service_tier_changed", "session.session_limits_changed", "session.shutdown",
+  "session.skills_loaded", "session.snapshot_rewind", "session.start",
+  "session.task_complete", "session.title_changed", "session.todos_changed",
+  "session.tools_updated", "session.truncation", "session.usage_checkpoint",
+  "session.usage_info", "session.warning", "session.workspace_file_changed",
+  "session_limits_exhausted.completed", "session_limits_exhausted.requested",
+  "shell_completed", "shell_detached_completed", "skill.invoked", "subagent.completed",
+  "subagent.configured", "subagent.deselected", "subagent.failed", "subagent.selected",
+  "subagent.started", "system.message", "system.notification", "tool.execution_complete",
+  "tool.execution_progress", "tool.execution_start", "tool.shell_output",
+  "tool.user_requested", "tool_search.activated", "ui.ephemeral_query", "unclassified",
+  "user.message", "user_input.completed", "user_input.requested", "workflow.run_settled",
+  "workflow.run_started", "workflow.run_updated", "workflow_completed"
+]
+
+# Fields seen in `data` per event type (from the SDK schema); anything else is drift.
+[known_fields]
+"(envelope)" = [
+  "agentId", "checkpoint", "data", "ephemeral", "id", "occurredAt", "parentId", "timestamp", "type",
+]
+"session.start" = [
+  "alreadyInUse", "autoTier", "autoTierManaged", "context", "contextTier",
+  "contextTierManaged", "copilotVersion", "detachedFromSpawningParentSessionId",
+  "githubMcpToolConfig", "maxToolTurns", "producer", "providerId", "providerRouting",
+  "reasoningEffort", "reasoningEffortManaged", "reasoningEffortModel", "reasoningSummary",
+  "remoteSteerable", "selectedModel", "serviceTier", "sessionId", "sessionLimits",
+  "startTime", "verbosity", "version"
+]
+"session.resume" = [
+  "alreadyInUse", "autoTier", "autoTierManaged", "context", "contextTier",
+  "contextTierManaged", "continuePendingWork", "eventCount", "eventsFileSizeBytes",
+  "maxToolTurns", "providerId", "providerRouting", "reasoningEffort",
+  "reasoningEffortManaged", "reasoningEffortModel", "reasoningSummary", "remoteSteerable",
+  "responsesReasoningKept", "responsesReasoningOverridden", "resumeTime", "selectedModel",
+  "serviceTier", "sessionLimits", "sessionWasActive", "verbosity"
+]
+"user.message" = [
+  "actorLogin", "agentAuthored", "agentMode", "attachments", "causalDependencies",
+  "clientTurnId", "content", "delivery", "hasSubmittedTask", "hostInstructionsAfter",
+  "hostInstructionsBefore", "interactionId", "isAutopilotContinuation", "messageId",
+  "nativeDocumentPathFallbackPaths", "parentAgentTaskId", "responsesReasoning",
+  "responsesTextFormat", "source", "supportedNativeDocumentMimeTypes", "transformedContent",
+  "turnId"
+]
+"assistant.message" = [
+  "apiCallId", "chunkCount", "chunkIndex", "citations", "clientRequestId", "content",
+  "encryptedContent", "fusion", "interactionId", "messageId", "model", "originatingMessageId",
+  "outputTokens", "phase", "providerId", "reasoningBlocks", "reasoningOpaque",
+  "reasoningText", "reasoningWireField", "requestId", "rte", "serverTools",
+  "serviceRequestId", "toolRequests", "turnId"
+]
+"assistant.reasoning" = [
+  "apiCallId", "content", "fusion", "isByok", "model", "reasoningId", "rte", "turnId"
+]
+"tool.execution_start" = [
+  "arguments", "displayVerbatim", "fusion", "mcpConfigServerName", "mcpConfigSource",
+  "mcpServerDisplayName", "mcpServerName", "mcpToolName", "mcpTransport", "model",
+  "programToolCallId", "readOnly", "rte", "shellToolInfo", "toolCallId", "toolDescription",
+  "toolName", "toolTitle", "turnId"
+]
+"tool.execution_complete" = [
+  "causalDependencies", "error", "fileEdits", "fusion", "interactionId", "isUserRequested",
+  "mcpMeta", "model", "programToolCallId", "result", "rte", "sandboxEnforcement", "sandboxed",
+  "shellExecution", "success", "toolCallId", "toolDescription", "toolTelemetry", "toolUsage",
+  "turnId"
+]
+"session.error" = [
+  "dlpBlock", "eligibleForAutoSwitch", "errorCode", "errorType", "message",
+  "originatingMessageId", "providerCallId", "providerErrorCode", "providerErrorParam",
+  "providerErrorType", "remediation", "retryAfterSeconds", "serviceRequestId", "stack",
+  "statusCode", "turnId", "url"
+]
+"session.truncation" = [
+  "compactionAttemptId", "messagesRemovedDuringTruncation", "performedBy",
+  "postTruncationMessagesLength", "postTruncationTokensInMessages",
+  "preTruncationMessagesLength", "preTruncationTokensInMessages", "tokenLimit",
+  "tokensRemovedDuringTruncation"
+]
+"session.compaction_start" = [
+  "compactionAttemptId", "conversationTokens", "currentTokens", "execution", "model",
+  "rejectedRequestTokens", "rejectionKind", "retainedInputMessages", "switchTargetModel",
+  "systemTokens", "targetPromptTokenLimit", "tokenLimit", "toolDefinitionsTokens", "trigger"
+]
+"session.compaction_complete" = [
+  "activeWorkflowSummary", "attemptMetrics", "behaviorModelId", "checkpointNumber",
+  "checkpointPath", "clientRequestId", "compactionAttemptId", "compactionTokensUsed",
+  "conversationTokens", "customInstructions", "error", "execution", "failureDiagnostics",
+  "failureReason", "fusion", "initialModel", "messagesRemoved", "model", "outcome",
+  "outcomeReason", "postCompactionTokens", "preCompactionMessagesLength",
+  "preCompactionTokens", "reasoningEffort", "reasoningPruned", "requestId",
+  "responsesReasoning", "serviceRequestId", "statusCode", "success", "summarizerProgress",
+  "summaryContent", "switchTargetModel", "systemTokens", "targetPromptTokenLimit",
+  "tokenAccountingBasis", "tokenLimit", "tokensRemoved", "toolDefinitionsTokens", "trigger"
+]
+"abort" = [
+  "reason"
+]
+"session.shutdown" = [
+  "accountingSnapshot", "agentInvocationCounts", "agentMetrics", "codeChanges",
+  "conversationTokens", "currentModel", "currentTokens", "errorReason", "eventsFileSizeBytes",
+  "modelMetrics", "providerModelMetrics", "sessionStartTime", "shutdownType", "systemTokens",
+  "tokenDetails", "toolDefinitionsTokens", "toolUsageRequestIds", "totalApiDurationMs",
+  "totalNanoAiu", "totalPremiumRequests", "usageAccountingWatermarks"
+]
+"session.title_changed" = [
+  "title"
+]
+"session.context_changed" = [
+  "baseCommit", "branch", "cwd", "gitRoot", "headCommit", "hostType", "pendingGitContext",
+  "repository", "repositoryHost"
+]
+"session.snapshot_rewind" = [
+  "eventIds", "eventsRemoved", "upToEventId"
+]
+"session.warning" = [
+  "message", "originatingMessageId", "remediation", "url", "warningType"
+]
+"session.info" = [
+  "infoType", "message", "providerRouting", "reasoningReplayRemovals", "responsesReasoning",
+  "tip", "url"
+]
+"session.task_complete" = [
+  "blockedActions", "blocker", "objectiveId", "outcome", "reason", "success", "summary"
+]
+"session.idle" = [
+  "aborted", "mode"
+]
+"assistant.turn_end" = [
+  "model", "parentToolCallId", "turnId"
+]
+"assistant.intent" = [
+  "intent"
+]
+"tool.user_requested" = [
+  "arguments", "toolCallId", "toolName"
+]
+
+# Field paths with fallbacks, tried in order. Event-level keys are read from the envelope,
+# the rest from `data`.
+[paths]
+timestamp = ["timestamp"]
+event_id = ["id"]
+agent_id = ["agentId"]
+session_id = ["sessionId"]
+copilot_version = ["copilotVersion"]
+started = ["startTime"]
+cwd = ["context.cwd", "cwd"]
+git_branch = ["context.branch", "branch"]
+content = ["content"]
+title = ["title"]
+message = ["message", "error.message"]
+tool_call_id = ["toolCallId"]
+tool_name = ["toolName", "name"]
+tool_arguments = ["arguments"]
+tool_requests = ["toolRequests"]
+success = ["success"]
+result_content = ["result.content"]
+result_detail = ["result.detailedContent"]
+error_message = ["error.message"]
+file_edits = ["fileEdits"]
+abort_reason = ["reason"]
+messages_removed = ["messagesRemovedDuringTruncation", "messagesRemoved"]
+rewound_events = ["eventsRemoved"]
+rewind_ids = ["eventIds"]
+rewind_from = ["upToEventId"]
+# Inside a file tool's arguments.
+edit_path = ["path", "file_path", "filePath"]
+edit_old = ["old_str", "old_string"]
+edit_new = ["new_str", "new_string"]
+edit_text = ["file_text", "content"]
+edit_command = ["command"]
+edit_insert_line = ["insert_line"]
+
+# Side-effect class per tool; a trailing * matches a prefix.
+[tools]
+files = ["edit", "create", "apply_patch", "str_replace_editor"]
+opaque = ["bash", "powershell", "write_bash", "write_powershell", "stop_bash", "stop_powershell"]
+none = [
+  "view", "glob", "grep", "rg", "web_fetch", "web_search", "report_intent", "ask_user", "skill",
+  "read_bash", "read_powershell", "list_bash", "list_powershell", "sql", "store_memory", "lsp",
+  "fetch_copilot_cli_documentation", "exit_plan_mode", "github-mcp-server-*",
+]
+unknown = ["task", "read_agent", "list_agents", "mcp*"]

@@ -1,0 +1,11 @@
+.DS_Store
+.env
+.env.*
+.venv/
+__pycache__/
+node_modules/
+target/
+dist/
+src/steptrace/web/static/
+*.log
+*.tsbuildinfo

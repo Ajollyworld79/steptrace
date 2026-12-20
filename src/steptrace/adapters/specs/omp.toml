@@ -1,0 +1,112 @@
+# omp (oh-my-pi) session logs: ~/.omp/agent/sessions/<project>/<time>_<session>.jsonl,
+# subagents in <session>/<Name>.jsonl. Observed in 18.14.0–19.8.6, log format version 3
+# (2026-12). Edit this file, not the adapter, when fields move.
+
+[tested]
+min = "18.14"
+max = "19.8"
+
+[entry_types]
+known = [
+  "session", "title", "message", "custom", "custom_message", "model_usage", "model_change",
+  "thinking_level_change", "service_tier_change", "title_change", "credential_pin",
+  "compaction", "ttsr_injection", "session_init", "branch_summary",
+]
+
+# Fields seen per entry type; anything else is reported as drift (not an error).
+[known_fields]
+session = [
+  "type", "version", "id", "timestamp", "cwd", "title", "titleSource", "parentSession",
+  "continuationOf", "forkTrigger",
+]
+session_init = [
+  "type", "id", "parentId", "timestamp", "runtime", "systemPrompt", "task", "tools",
+  "mountedTools", "agent", "context", "parentToolCallId", "readOnly", "readSummarize",
+  "resolvedModel", "spawns", "modelRole", "outputSchema", "outputSchemaMode",
+  "parentEffortCeiling",
+]
+branch_summary = ["type", "id", "parentId", "timestamp", "fromId", "summary", "details"]
+title = ["type", "v", "title", "updatedAt", "pad", "source"]
+message = ["type", "id", "parentId", "timestamp", "message", "runtime"]
+custom = ["type", "customType", "id", "parentId", "timestamp", "data", "runtime"]
+custom_message = [
+  "type", "customType", "content", "display", "attribution", "id", "parentId", "timestamp",
+  "details", "runtime",
+]
+model_usage = [
+  "type", "id", "parentId", "timestamp", "runtime", "purpose", "api", "provider", "model",
+  "usage", "stopReason", "completion", "duration", "ttft", "activeLeafId", "errorMessage",
+  "role",
+]
+model_change = [
+  "type", "id", "parentId", "timestamp", "model", "resolvedModelIsFallback", "role", "runtime",
+]
+thinking_level_change = [
+  "type", "id", "parentId", "timestamp", "thinkingLevel", "configured", "runtime",
+]
+service_tier_change = ["type", "id", "parentId", "timestamp", "serviceTier", "runtime"]
+title_change = [
+  "type", "id", "parentId", "timestamp", "title", "source", "previousTitle", "trigger",
+  "runtime",
+]
+credential_pin = ["type", "id", "parentId", "timestamp", "provider", "hash", "runtime"]
+compaction = [
+  "type", "id", "parentId", "timestamp", "summary", "shortSummary", "firstKeptEntryId",
+  "tokensBefore", "tokensAfter", "method", "details", "fromExtension", "preserveData",
+  "providerReplayThroughEntryId", "runtime",
+]
+ttsr_injection = ["type", "id", "parentId", "timestamp", "runtime", "injectedRules"]
+
+# Field paths with fallbacks, tried in order.
+[paths]
+id = ["id"]
+parent = ["parentId"]
+timestamp = ["timestamp"]
+cwd = ["cwd"]
+parent_session = ["parentSession"]
+continuation_of = ["continuationOf"]
+# On a subagent's session_init: the task call that started it.
+parent_call_id = ["parentToolCallId"]
+title = ["title"]
+# Pi's session_info name; omp logs title entries instead.
+session_name = ["name"]
+role = ["message.role"]
+content = ["message.content"]
+custom_type = ["customType"]
+# The omp version: on most entries since 18.14, and in committed-head records.
+runtime_version = ["runtime.version"]
+app_version = ["data.version"]
+summary = ["summary"]
+# On a toolResult message.
+call_id = ["message.toolCallId"]
+is_error = ["message.isError"]
+details = ["message.details"]
+# On a toolCall content block.
+arguments = ["arguments"]
+# In an edit result's details (or each of its perFileResults).
+edit_files = ["perFileResults"]
+edit_path = ["path"]
+edit_op = ["op"]
+edit_diff = ["diff"]
+edit_before = ["oldText"]
+edit_after = ["newText"]
+# A write: the resolved path from its result, else the argument; content from the argument.
+write_path = ["resolvedPath", "path"]
+write_content = ["content"]
+# Files a shell command changed through omp's builtins (details.changes).
+shell_changes = ["changes"]
+change_path = ["inner.path", "args.path"]
+change_op = ["args.op", "inner.op"]
+change_diff = ["inner.diff"]
+
+# Side-effect class per tool; a trailing * matches a prefix.
+[tools]
+files = ["edit", "write"]
+# task: subagents run shell commands too. Their file edits are merged in as file changes.
+opaque = ["bash", "eval", "ctx_execute", "ctx_batch", "task", "ast_edit", "debug"]
+none = [
+  "read", "grep", "glob", "find", "lsp", "web_search", "ask", "wait", "todo", "hub", "yield",
+  "ctx_search", "ctx_resume", "ctx_index", "ctx_stats", "ctx_doctor", "ctx_purge",
+  "ctx_upgrade",
+]
+unknown = ["mcp__*"]

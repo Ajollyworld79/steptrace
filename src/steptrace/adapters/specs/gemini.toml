@@ -1,0 +1,88 @@
+# Gemini CLI session logs: ~/.gemini/tmp/<project>/chats/session-<time>-<id8>.jsonl
+# (subagents: chats/<parent session id>/<session id>.jsonl; older versions: one session-*.json).
+# Observed in the gemini-cli source at 0.76 (2026-12). Gemini does not record its version, so
+# there is no version check; drift in record types and fields is still reported.
+# Edit this file, not the adapter, when fields move.
+
+[tested]
+min = "0"
+max = "0"
+unversioned = true
+
+[entry_types]
+known = [
+  "metadata", "$set", "$patch", "$rewindTo",
+  "user", "gemini", "info", "error", "warning",
+]
+
+# Fields seen per record type; anything else is reported as drift (not an error). `$set` and
+# `$patch` list the fields inside the object, not the wrapper key.
+[known_fields]
+metadata = [
+  "sessionId", "projectHash", "startTime", "lastUpdated", "kind", "directories", "summary",
+  "memoryScratchpad", "subagentMetadata", "messages",
+]
+"$set" = [
+  "sessionId", "projectHash", "startTime", "lastUpdated", "kind", "directories", "summary",
+  "memoryScratchpad", "subagentMetadata", "messages",
+]
+"$patch" = ["id", "content", "toolCalls", "updates", "removeIds", "orderIds"]
+"$rewindTo" = ["$rewindTo"]
+user = ["id", "timestamp", "type", "content", "displayContent"]
+info = ["id", "timestamp", "type", "content", "displayContent"]
+error = ["id", "timestamp", "type", "content", "displayContent"]
+warning = ["id", "timestamp", "type", "content", "displayContent"]
+gemini = [
+  "id", "timestamp", "type", "content", "displayContent", "toolCalls", "thoughts", "tokens",
+  "model",
+]
+toolCall = [
+  "id", "name", "args", "result", "status", "timestamp", "agentId", "displayName",
+  "description", "resultDisplay", "renderOutputAsMarkdown",
+]
+
+# Field paths with fallbacks, tried in order.
+[paths]
+session_id = ["sessionId"]
+project_hash = ["projectHash"]
+started = ["startTime"]
+updated = ["lastUpdated"]
+kind = ["kind"]
+summary = ["summary"]
+directories = ["directories"]
+parent_session = ["subagentMetadata.parentSessionId"]
+agent_name = ["subagentMetadata.agentName"]
+objective = ["subagentMetadata.objective"]
+messages = ["messages"]
+message_id = ["id"]
+timestamp = ["timestamp"]
+content = ["content"]
+tool_calls = ["toolCalls"]
+thoughts = ["thoughts"]
+# Inside a tool call record.
+tool_id = ["id"]
+tool_name = ["name"]
+tool_args = ["args"]
+tool_result = ["result"]
+tool_status = ["status"]
+tool_display = ["resultDisplay"]
+# Inside a file tool call's args.
+tool_path = ["file_path", "absolute_path", "path"]
+# Inside a FileDiff (a tool call's resultDisplay).
+diff_path = ["filePath"]
+diff_text = ["fileDiff"]
+diff_before = ["originalContent"]
+diff_after = ["newContent"]
+diff_new_file = ["isNewFile"]
+
+# Side-effect class per tool; a trailing * matches a prefix.
+[tools]
+files = ["replace", "write_file"]
+opaque = ["run_shell_command"]
+none = [
+  "read_file", "read_many_files", "glob", "grep_search", "search_file_content",
+  "list_directory", "google_web_search", "web_fetch", "write_todos", "get_internal_docs",
+  "activate_skill", "ask_user", "exit_plan_mode", "enter_plan_mode", "update_topic",
+  "complete_task", "read_mcp_resource", "list_mcp_resources", "tracker_*",
+]
+unknown = ["invoke_agent", "mcp_*"]

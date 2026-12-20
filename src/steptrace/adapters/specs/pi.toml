@@ -1,0 +1,84 @@
+# Pi session logs: ~/.pi/agent/sessions/--<path>--/<time>_<session>.jsonl. Format from the
+# Pi source (badlogic/pi-mono, packages/coding-agent/src/core/session-manager.ts and
+# tools/edit.ts), log format version 3, Pi 1.10 (2026-12). Edit this file, not the adapter,
+# when fields move.
+
+[tested]
+# Pi does not log its version; changes in entry types and fields still show as drift.
+unversioned = true
+min = "3"
+max = "3"
+
+[entry_types]
+known = [
+  "session", "message", "thinking_level_change", "model_change", "usage", "compaction",
+  "branch_summary", "custom", "custom_message", "label", "session_info", "context_edit",
+]
+
+# Fields seen per entry type; anything else is reported as drift (not an error).
+[known_fields]
+session = ["type", "version", "id", "timestamp", "cwd", "parentSession"]
+message = ["type", "id", "parentId", "timestamp", "message"]
+thinking_level_change = ["type", "id", "parentId", "timestamp", "thinkingLevel"]
+model_change = ["type", "id", "parentId", "timestamp", "provider", "modelId"]
+usage = ["type", "id", "parentId", "timestamp", "kind", "provider", "model", "usage", "note"]
+compaction = [
+  "type", "id", "parentId", "timestamp", "summary", "firstKeptEntryId", "tokensBefore",
+  "details", "usage", "fromHook", "systemMessage",
+]
+branch_summary = [
+  "type", "id", "parentId", "timestamp", "fromId", "summary", "details", "usage", "fromHook",
+]
+custom = ["type", "id", "parentId", "timestamp", "customType", "data"]
+custom_message = [
+  "type", "id", "parentId", "timestamp", "customType", "content", "details", "display",
+]
+label = ["type", "id", "parentId", "timestamp", "targetId", "label"]
+session_info = ["type", "id", "parentId", "timestamp", "name"]
+context_edit = ["type", "id", "parentId", "timestamp", "targetId", "replacement"]
+
+# Field paths with fallbacks, tried in order.
+[paths]
+id = ["id"]
+parent = ["parentId"]
+timestamp = ["timestamp"]
+cwd = ["cwd"]
+parent_session = ["parentSession"]
+# Pi has no continuations; kept for the shared omp code.
+continuation_of = ["continuationOf"]
+parent_call_id = ["parentToolCallId"]
+title = ["title"]
+session_name = ["name"]
+role = ["message.role"]
+content = ["message.content"]
+custom_type = ["customType"]
+runtime_version = ["runtime.version"]
+app_version = ["data.version"]
+summary = ["summary"]
+# On a toolResult message.
+call_id = ["message.toolCallId"]
+is_error = ["message.isError"]
+details = ["message.details"]
+# On a toolCall content block.
+arguments = ["arguments"]
+# An edit: the path from its arguments; the display diff from its result's details.
+edit_files = ["perFileResults"]
+edit_path = ["path"]
+edit_op = ["op"]
+edit_diff = ["diff"]
+edit_before = ["oldContent"]
+edit_after = ["newContent"]
+# A write: path and content from its arguments.
+write_path = ["path"]
+write_content = ["content"]
+shell_changes = ["changes"]
+change_path = ["path"]
+change_op = ["op"]
+change_diff = ["diff"]
+
+# Side-effect class per tool; a trailing * matches a prefix.
+[tools]
+files = ["edit", "write"]
+opaque = ["bash", "powershell"]
+none = ["read", "grep", "find", "ls"]
+unknown = ["mcp__*"]

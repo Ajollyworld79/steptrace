@@ -1,0 +1,296 @@
+"""bisect over real git repositories and the fixture sessions.
+
+Codex fixture states (base: a.py=x, c.py, d.py):
+  state 0 base · 1 after #3 (a.py=y) · 2 after #5 (+b.py, -c.py) · 3 after #9 (d.py -> e.py)
+Steps #4 (exec) and #6, #8 are opaque.
+"""
+
+import json
+import shlex
+from pathlib import Path
+
+import click
+import pytest
+from fastapi.testclient import TestClient
+from typer.testing import CliRunner
+
+from steptrace.api import create_app
+from steptrace.auth import AuthStore
+from steptrace.bisect import (
+    BisectInput,
+    BisectOutput,
+    Workdir,
+    _bisect,
+    build_states,
+    failing_tests,
+    verdict_of,
+)
+from steptrace.blobs import BlobStore
+from steptrace.cli import build_cli
+from steptrace.gitrepo import Repo
+from steptrace.operations import Progress, default_registry
+from steptrace.operations import no_progress as _noop
+from steptrace.reconstruct import FileVersion, Reconstruction
+from tests.fixtures import write_claude_session, write_codex_session
+from tests.gitutil import make_repo
+
+
+@pytest.fixture
+def codex(env: Path) -> Path:
+    repo = env / "proj"
+    commit = make_repo(repo)
+    write_codex_session(env / "codex", cwd=str(repo), commit=commit)
+    return repo
+
+
+def bisect(test: str, **kwargs: object) -> BisectOutput:
+    return _bisect(BisectInput(run="2222", test=test, **kwargs), _noop)
+
+
+def verdicts(out: BisectOutput) -> dict[int | None, str]:
+    return {p.step: p.verdict for p in out.probes}
+
+
+def test_finds_first_bad_step_with_context(codex: Path) -> None:
+    out = bisect("test -f c.py")
+
+    assert (out.result, out.first_bad_step, out.last_good_step) == ("found", 5, 3)
+    assert verdicts(out) == {None: "pass", 3: "pass", 5: "fail", 9: "fail"}
+    assert out.culprit is not None
+    assert [(d.op, d.path.split("/")[-1]) for d in out.culprit.diffs] == [
+        ("add", "b.py"),
+        ("delete", "c.py"),
+    ]
+    assert [(n.index, n.kind) for n in out.context] == [
+        (0, "user"),
+        (1, "reasoning"),
+        (4, "tool exec"),
+    ]
+    # The exec call in between applies a patch from code, so it may have written files.
+    assert any("#4" in w for w in out.warnings)
+
+
+def test_unknown_content_keeps_the_last_known_version(env: Path) -> None:
+    repo = env / "proj"
+    base = make_repo(repo)
+    blobs = BlobStore(env / "blobs")
+    recon = Reconstruction(
+        run_id="r", repo=str(repo), located_by="session cwd", base_commit=base, base_note="",
+        versions=[
+            FileVersion(step=3, path="a.py", blob=blobs.put("agent's work\n")),
+            FileVersion(step=5, path="a.py", blob=None, known=False),
+        ],
+        checks=[], steps=[], outside_repo=[],
+    )  # fmt: skip
+    states = build_states(recon)
+    workdir = Workdir(env / "work", Repo(repo), recon, blobs)
+    workdir.switch(states[2])
+    # The base commit's "x" would undo the agent's step #3 and invent a state.
+    assert (env / "work" / "a.py").read_text() == "agent's work\n"
+    assert states[2].inexact == {"a.py"}
+    assert states[1].signature() != states[2].signature()
+
+
+@pytest.mark.parametrize(
+    ("output", "names"),
+    [
+        (
+            "FAILED tests/t.py::test_a - TypeError: x\nERROR tests/u.py\n",
+            {"tests/t.py::test_a", "tests/u.py"},
+        ),
+        ("ok 1 - fine\nnot ok 2 - parses dates\n", {"parses dates"}),
+        (
+            " FAIL  src/a.test.ts > adds\n \u00d7 src/b.test.ts > subtracts\n",
+            {"src/a.test.ts > adds", "src/b.test.ts > subtracts"},
+        ),
+        ("3 passed in 0.1s\n", set()),
+    ],
+)  # fmt: skip
+def test_failing_tests_from_common_runners(output: str, names: set[str]) -> None:
+    assert failing_tests(output) == names
+
+
+def test_linear_blames_the_break_that_was_never_fixed(codex: Path) -> None:
+    # Breaks at #3, is fixed at #5, breaks again differently at #9 and stays broken.
+    test = (
+        'if test -f e.py; then echo "FAILED t.py::moved"; exit 1; fi;'
+        ' if test -f c.py && ! grep -q x a.py; then echo "FAILED t.py::a"; exit 1; fi'
+    )
+    out = bisect(test, linear=True)
+    assert [(t.kind, t.at_step) for t in out.transitions] == [
+        ("broke", 3),
+        ("fixed", 5),
+        ("broke", 9),
+    ]
+    assert (out.first_bad_step, out.last_good_step) == (9, 5)
+    # Plain bisect lands on the earlier break and says its failure is not the final one.
+    plain = bisect(test)
+    assert plain.first_bad_step == 3
+    assert any(
+        "fails differently at #3 (t.py::a) than at the end (t.py::moved)" in w
+        for w in plain.warnings
+    )
+
+
+def test_read_only_steps_in_between_are_not_blamed(env: Path) -> None:
+    repo = env / "proj"
+    make_repo(repo)
+    write_claude_session(env / "claude" / "projects", cwd=str(repo))
+    # The Bash step #4 (`pytest -q`) only reads, so the Write at #5 is blamed alone.
+    out = _bisect(BisectInput(run="1111", test="test ! -f new.py"), _noop)
+    assert (out.first_bad_step, out.last_good_step) == (5, 3)
+    assert out.warnings == []
+
+
+def test_results_are_cached_per_state(codex: Path, tmp_path: Path) -> None:
+    log = tmp_path / "runs.log"
+    command = f"echo run >> {shlex.quote(log.as_posix())}; test -f c.py"
+    first = bisect(command)
+    runs = len(log.read_text().splitlines())
+    assert runs == len(first.probes) == 4
+
+    again = bisect(command)
+    assert all(p.cached for p in again.probes)
+    assert len(log.read_text().splitlines()) == runs  # nothing re-ran
+    assert again.first_bad_step == 5
+
+
+@pytest.mark.parametrize(("test", "result"), [("false", "fails_at_start"), ("true", "no_failure")])
+def test_endpoints_decide_whether_there_is_anything_to_find(
+    codex: Path, test: str, result: str
+) -> None:
+    out = bisect(test)
+    assert out.result == result
+    assert out.first_bad_step is None
+
+
+@pytest.mark.parametrize("skip", ["exit 125", "sleep 5"])
+def test_skipped_states_leave_candidates(codex: Path, skip: str) -> None:
+    # Only state 2 (b.py added, d.py not yet moved) is untestable.
+    out = bisect(f"if test -f b.py && test -f d.py; then {skip}; fi; test -f c.py", timeout=1)
+
+    assert out.result == "inconclusive"
+    assert out.candidates == [5, 9]
+    assert verdicts(out)[5] == "skip"
+
+
+def test_linear_reports_every_change(codex: Path) -> None:
+    command = "test -f e.py || grep -q '^x$' a.py"  # breaks at #3, fixed at #9
+
+    assert bisect(command).result == "no_failure"  # the end passes, so a plain bisect stops
+
+    out = bisect(command, linear=True)
+    assert [(t.kind, t.after_step, t.at_step) for t in out.transitions] == [
+        ("broke", None, 3),
+        ("fixed", 5, 9),
+    ]
+    assert (out.result, out.first_bad_step, out.last_good_step) == ("found", 3, None)
+
+
+def test_setup_runs_per_state_and_its_failure_skips(codex: Path) -> None:
+    ok = bisect("test -f .ready && test -f c.py", setup="touch .ready")
+    assert ok.first_bad_step == 5
+
+    broken = bisect("test -f c.py", setup="exit 3")
+    assert broken.result == "inconclusive"
+    assert "setup exited 3" in broken.probes[0].output
+
+
+def test_changes_a_test_makes_to_other_tracked_files_are_reset(codex: Path) -> None:
+    # The test fails if an earlier run's edit to parser.py (untouched by the session) leaked.
+    out = bisect("! grep -q junk parser.py && echo junk >> parser.py && test -f c.py")
+    assert (out.result, out.first_bad_step) == ("found", 5)
+
+
+def test_claude_session(env: Path) -> None:
+    repo = env / "proj"
+    make_repo(repo)
+    write_claude_session(env / "claude" / "projects", cwd=str(repo))
+
+    out = _bisect(BisectInput(run="1111", test="! grep -q '^c$' parser.py"), _noop)
+
+    assert (out.result, out.first_bad_step, out.last_good_step) == ("found", 3, None)
+    notes = {n.kind: n.text for n in out.context}
+    assert notes == {
+        "user": "Fix the parser",
+        "reasoning": "Look at parser.py",
+        "assistant": "I'll edit it.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("outcomes", "verdict", "flaky"),
+    [
+        (["pass", "fail", "fail"], "fail", True),
+        (["pass", "skip"], "pass", False),
+        (["pass", "fail"], "skip", True),
+        (["skip", "skip"], "skip", False),
+    ],
+)
+def test_majority_verdict(outcomes: list[str], verdict: str, flaky: bool) -> None:
+    assert verdict_of(outcomes) == (verdict, flaky)  # type: ignore[arg-type]
+
+
+def test_progress_reports_each_tested_step(codex: Path) -> None:
+    events: list[dict[str, object]] = []
+
+    def record(
+        message: str, fraction: float | None = None, data: dict[str, object] | None = None
+    ) -> None:
+        if data and data.get("phase") == "tested":
+            events.append(data)
+
+    progress: Progress = record
+    _bisect(BisectInput(run="2222", test="test -f c.py"), progress)
+    assert [(e["step"], e["verdict"]) for e in events] == [
+        (None, "pass"),
+        (9, "fail"),
+        (3, "pass"),
+        (5, "fail"),
+    ]
+
+
+def test_cli(codex: Path) -> None:
+    result = CliRunner().invoke(
+        build_cli(default_registry()), ["bisect", "2222", "--test", "test -f c.py"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "First bad step: #5 (last good: #3)" in click.unstyle(result.output)
+
+
+def test_api_job_streams_progress_then_result(codex: Path) -> None:
+    host = "127.0.0.1:9000"
+    app = create_app(
+        default_registry(),
+        auth=AuthStore.in_memory("t"),
+        allowed_hosts={host},
+        allowed_origins=set(),
+        static_dir=None,
+    )
+    client = TestClient(app, base_url=f"http://{host}")
+    auth = {"Authorization": "Bearer t"}
+
+    assert client.post("/api/jobs/nope", json={}, headers=auth).status_code == 404
+    assert client.post("/api/jobs/bisect", json={"run": "2222"}, headers=auth).status_code == 422
+
+    job = client.post(
+        "/api/jobs/bisect", json={"run": "2222", "test": "test -f c.py"}, headers=auth
+    )
+    job_id = job.json()["id"]
+    with client.stream("GET", f"/api/jobs/{job_id}/events", headers=auth) as resp:
+        body = "".join(resp.iter_text())
+
+    events = [
+        (
+            block.split("\n")[0].removeprefix("event: "),
+            json.loads(block.split("\n")[1].removeprefix("data: ")),
+        )
+        for block in body.strip().split("\n\n")
+        if block.startswith("event:")
+    ]
+    kinds = [k for k, _ in events]
+    assert kinds[-1] == "result", events[-1]
+    assert kinds.count("result") == 1
+    assert "progress" in kinds
+    assert events[-1][1]["first_bad_step"] == 5
+    assert client.get("/api/jobs/missing/events", headers=auth).status_code == 404
