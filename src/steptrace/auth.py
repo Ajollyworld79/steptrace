@@ -77,7 +77,6 @@ class AuthStore:
     home: Path | None
     """Where the secrets live; None keeps them in memory (tests, the OpenAPI export)."""
     _token: str = ""
-    _token_stamp: float = -1.0
     _user: str | None = None
     _hash: dict[str, object] | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
@@ -89,7 +88,9 @@ class AuthStore:
     """Session id hash -> expiry (unix time)."""
     _sessions_bound: str = ""
     """Hash of the master token `_sessions` belong to."""
-    _sessions_stamp: int = -1
+    _sessions_text: str = ""
+    """The sessions file as last read or written; it is re-parsed only when it differs.
+    Comparing content, not mtimes: a coarse clock (Windows) can give two writes one mtime."""
     _links: dict[str, float] = field(default_factory=dict)
     """Login link hash -> expiry (monotonic); only in this process, gone after a restart."""
 
@@ -110,14 +111,13 @@ class AuthStore:
         return self.home / "ui-sessions.json" if self.home else None
 
     def token(self) -> str:
-        """The master token, created once and re-read when another process replaces it."""
+        """The master token, created once and re-read on every call, so a token another
+        process replaced (`steptrace password`) stops working at once."""
         path = self._token_file
         if path is None:
             return self._token
         try:
-            stamp = path.stat().st_mtime
-            if stamp != self._token_stamp:
-                self._token, self._token_stamp = path.read_text(encoding="utf-8").strip(), stamp
+            self._token = path.read_text(encoding="utf-8").strip()
         except OSError:
             self._token = ""
         if len(self._token) < 32:
@@ -129,7 +129,6 @@ class AuthStore:
         self._token = secrets.token_urlsafe(32)
         if (path := self._token_file) is not None:
             _write_private(path, self._token)
-            self._token_stamp = path.stat().st_mtime
         return self._token
 
     def _live_sessions(self) -> dict[str, float]:
@@ -138,13 +137,13 @@ class AuthStore:
         bound = _digest(self.token())
         if (path := self._sessions_file) is not None:
             try:
-                stamp = path.stat().st_mtime_ns
-                if stamp != self._sessions_stamp:
-                    data = json.loads(path.read_text(encoding="utf-8"))
+                text = path.read_text(encoding="utf-8")
+                if text != self._sessions_text:
+                    data = json.loads(text)
                     self._sessions, self._sessions_bound = data["sessions"], data["token"]
-                    self._sessions_stamp = stamp
+                    self._sessions_text = text
             except OSError, ValueError, KeyError:
-                self._sessions, self._sessions_bound, self._sessions_stamp = {}, "", -1
+                self._sessions, self._sessions_bound, self._sessions_text = {}, "", ""
         if self._sessions_bound != bound:
             self._sessions, self._sessions_bound = {}, bound
         return self._sessions
@@ -155,10 +154,9 @@ class AuthStore:
         # Newest last: when over the limit, the sessions closest to expiring go first.
         self._sessions = dict(sorted(live.items(), key=lambda item: item[1])[-MAX_SESSIONS:])
         if (path := self._sessions_file) is not None:
-            _write_private(
-                path, json.dumps({"token": self._sessions_bound, "sessions": self._sessions})
-            )
-            self._sessions_stamp = path.stat().st_mtime_ns
+            text = json.dumps({"token": self._sessions_bound, "sessions": self._sessions})
+            _write_private(path, text)
+            self._sessions_text = text
 
     def new_session(self) -> str:
         """Logs a browser in: the id it keeps in its cookie. Only a hash of it is stored."""
