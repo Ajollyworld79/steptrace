@@ -245,6 +245,20 @@ def test_failing_at_start_explains_a_missing_tool(codex: Path) -> None:
     assert any("--setup" in w for w in out.warnings)
 
 
+@pytest.mark.parametrize("linear", [False, True])
+def test_finds_the_break_of_a_test_the_session_added(codex: Path, linear: bool) -> None:
+    # Like a test of new code: fails at the base, passes from #3, breaks at #9.
+    out = bisect("grep -q y a.py && test ! -f e.py", linear=linear)
+    assert (out.result, out.first_bad_step, out.last_good_step) == ("found", 9, 5)
+    assert any("also fails at the base commit" in w for w in out.warnings)
+
+
+def test_a_test_that_never_passes_points_to_linear(codex: Path) -> None:
+    out = bisect("false")
+    assert out.result == "fails_at_start"
+    assert any("--linear" in w for w in out.warnings)
+
+
 def test_linear_blames_the_break_that_was_never_fixed(codex: Path) -> None:
     # Breaks at #3, is fixed at #5, breaks again differently at #9 and stays broken.
     test = (

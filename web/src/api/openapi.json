@@ -1475,6 +1475,24 @@
         ],
         "type": "string"
       },
+      "SkillInput": {
+        "properties": {},
+        "title": "SkillInput",
+        "type": "object"
+      },
+      "SkillOutput": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "SkillOutput",
+        "type": "object"
+      },
       "SourceRef": {
         "description": "Where a step's raw entry lives in the agent's log, for lazy full-detail reads.",
         "properties": {
@@ -2528,6 +2546,44 @@
           }
         },
         "summary": "Show a session's timeline: messages, tool calls and file changes."
+      }
+    },
+    "/api/ops/skill": {
+      "post": {
+        "operationId": "skill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Print a skill that teaches your coding agent to use steptrace."
       }
     },
     "/api/ops/step": {

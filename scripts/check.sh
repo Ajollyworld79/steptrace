@@ -29,7 +29,11 @@ uv build --wheel --quiet
 uv run --no-project python - <<'EOF'
 import glob, zipfile
 names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
-for required in ("steptrace/web/static/index.html", "steptrace/adapters/specs/codex.toml"):
+for required in (
+    "steptrace/web/static/index.html",
+    "steptrace/adapters/specs/codex.toml",
+    "steptrace/SKILL.md",
+):
     assert required in names, f"wheel is missing {required}"
 EOF
 

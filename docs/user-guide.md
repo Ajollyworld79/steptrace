@@ -109,7 +109,7 @@ In the UI, each tested step turns green or red on the timeline while bisect runs
 **Reading the result:**
 - **First bad step #N:** the test passes after the step before it, and fails after #N.
 - **No failure:** the test passes at the end, so there is nothing to find.
-- **Fails at start:** the test already fails at the base commit. Fix the command, or add a `--setup`, first. If a tool or package is missing from the clone, a warning names it.
+- **Fails at start:** the test already fails at the base commit, and in the later states bisect tried. (A test that the session itself added also fails at the base commit; bisect then looks for a state where it passes and finds the step that broke it after that.) Fix the command, or add a `--setup`, first. If a tool or package is missing from the clone, a warning names it.
 - **Inconclusive:** too many states were skipped to decide.
 
 Read the warnings. Bisect tells you when:
@@ -124,6 +124,15 @@ Results are cached per state and command, so running bisect again is quick. The 
 `steptrace bisect <id> --test "<command>" --markdown` prints the result as a Markdown report: how the test fails, the culprit's diff, what led to it, the warnings and what to do next. In the UI, open **Report for an issue or your agent** and copy it. Use it to:
 - **File an issue:** paste it.
 - **Have an agent fix it:** paste it into the agent's chat, or save it with `> report.md` and ask the agent to read that file and fix the bug. An agent that can run shell commands can also run the command itself.
+
+**Teach your agent to do it all.** `steptrace skill` (**Agent skill** in the UI) prints a skill: instructions your agent loads when you ask something like "what broke the tests?". It then picks the session, bisects and fixes the bug on its own. Save it once where your agent looks for skills. For Claude Code:
+
+```sh
+mkdir -p ~/.claude/skills/steptrace
+steptrace skill > ~/.claude/skills/steptrace/SKILL.md
+```
+
+For agents that read skills from a repository's `.agents/skills` folder, save it as `.agents/skills/steptrace/SKILL.md` there.
 
 Recognised credentials are masked and your home folder is shown as `~`, but the report quotes your code, your messages and the agent's. Read it before you post it publicly.
 

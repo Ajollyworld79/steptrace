@@ -23,6 +23,15 @@ def test_version_command_prints_package_and_python_version() -> None:
     assert platform.python_version() in plain(result)
 
 
+def test_skill_prints_a_file_agents_can_load() -> None:
+    result = CliRunner().invoke(build_cli(default_registry()), ["skill"])
+    assert result.exit_code == 0
+    head, front, body = result.stdout.split("---\n", 2)
+    assert head == ""
+    assert front.startswith("name: steptrace\ndescription: ")
+    assert "steptrace bisect <session id>" in body
+
+
 def test_generated_options_map_to_input_fields(registry: OperationRegistry) -> None:
     result = runner.invoke(
         build_cli(registry),

@@ -4,6 +4,12 @@
 
 - `steptrace bisect --markdown` prints a report to paste into an issue or give to the agent that
   has to fix the bug. The web UI has the same report with a copy button.
+- Bisect now works with a test that the session itself added: it looks for a later state where
+  the test passes, instead of stopping because it fails at the base commit.
+- `steptrace skill` prints a skill that teaches your coding agent to find and fix a break with
+  steptrace on its own.
+- Fixed: `steptrace ls` left out the session id, agent and size on terminals narrower than about
+  140 characters.
 - Fixed: the web UI went blank when you switched page before the previous one had finished
   loading.
 - Fixed: in the web UI, the suggested test command stayed that of the previous session after

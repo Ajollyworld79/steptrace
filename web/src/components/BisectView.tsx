@@ -1,6 +1,6 @@
-import { useState } from "react";
 import type { components } from "../api/schema";
 import { shownPath } from "../paths";
+import { CopyableText } from "./CopyableText";
 import { DiffBlock } from "./StepDetailView";
 
 type BisectOutput = components["schemas"]["BisectOutput"];
@@ -23,33 +23,6 @@ function headline(out: BisectOutput): string {
 }
 
 const TONE: Record<string, string> = { found: "bad", no_failure: "ok" };
-
-function Report({ text }: { text: string }) {
-  const [status, setStatus] = useState("");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus("Copied");
-    } catch {
-      // Browsers only offer the clipboard on localhost and https.
-      setStatus("Could not copy; select the text instead");
-    }
-  };
-  return (
-    <details className="report">
-      <summary>Report for an issue or your agent</summary>
-      <p>
-        <button type="button" className="btn btn-small" onClick={copy}>
-          Copy as Markdown
-        </button>{" "}
-        <span className="muted small" role="status">
-          {status}
-        </span>
-      </p>
-      <pre className="selectable">{text}</pre>
-    </details>
-  );
-}
 
 export function BisectView({ out, onOpenStep }: { out: BisectOutput; onOpenStep?: (index: number) => void }) {
   const fresh = out.probes.filter((p) => !p.cached).length;
@@ -83,7 +56,12 @@ export function BisectView({ out, onOpenStep }: { out: BisectOutput; onOpenStep?
           ))}
         </ul>
       ) : null}
-      {out.result === "found" && out.report ? <Report text={out.report} /> : null}
+      {out.result === "found" && out.report ? (
+        <details>
+          <summary>Report for an issue or your agent</summary>
+          <CopyableText text={out.report} />
+        </details>
+      ) : null}
       <div className="bisect-grid">
         <div>
           {out.context?.length ? (

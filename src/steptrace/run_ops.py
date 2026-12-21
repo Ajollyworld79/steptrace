@@ -74,9 +74,10 @@ def _render_ls(out: LsOutput) -> RenderableType:
         )
         for r in out.runs
     ]
-    table = Table(box=None, header_style="bold")
     # The id is what users copy into `show`, so it and the short metadata never shrink;
-    # only project and title give way on narrow terminals.
+    # only project and title give way on narrow terminals. Without `expand`, Rich ignores
+    # the title's ratio and shrinks every column alike, down to nothing.
+    table = Table(box=None, header_style="bold", expand=True)
     for i, col in enumerate(("id", "agent", "last activity", "size", "project", "title")):
         fixed = i < 4
         table.add_column(

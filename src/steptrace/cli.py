@@ -63,7 +63,7 @@ def _make_command(op: AnyOperation) -> Any:
             default=False,
         )
     )
-    if op.markdown:
+    if op.markdown and op.render:
         option = typer.Option("--markdown", help="Print a Markdown report, to share or to pipe.")
         params.append(
             inspect.Parameter(
@@ -76,7 +76,7 @@ def _make_command(op: AnyOperation) -> Any:
 
     def command(**kwargs: Any) -> None:
         as_json = kwargs.pop(_JSON_PARAM)
-        as_markdown = kwargs.pop(_MARKDOWN_PARAM, False)
+        as_markdown = kwargs.pop(_MARKDOWN_PARAM, op.render is None)
         try:
             args = op.input_model(**kwargs)
         except ValidationError as exc:

@@ -1,18 +1,33 @@
+import io
 import json
 import os
 from pathlib import Path
 
 import click
 import pytest
+from rich.console import Console
 from typer.testing import CliRunner
 
 from steptrace import store
 from steptrace.cli import build_cli
-from steptrace.model import Run
+from steptrace.model import Run, RunSummary
 from steptrace.operations import OperationError, default_registry
 from steptrace.operations import no_progress as _noop
-from steptrace.run_ops import LsInput, ShowInput, StepInput, _ls, _show, _step
+from steptrace.run_ops import LsInput, LsOutput, ShowInput, StepInput, _ls, _render_ls, _show, _step
 from tests.fixtures import CLAUDE_SESSION, CODEX_SESSION, write_claude_session, write_codex_session
+
+
+def test_ls_keeps_the_id_on_a_narrow_terminal() -> None:
+    run = RunSummary(
+        id="codex:12345678-0000", agent="codex", session_id="12345678-0000", short_id="12345678",
+        source_path="/x", size_bytes=2048, title="long title " * 30, cwd="/tmp/some-project",
+    )  # fmt: skip
+    console = Console(width=80, file=io.StringIO())
+    console.print(_render_ls(LsOutput(runs=[run], total=1)))
+    line = console.file.getvalue().splitlines()[1]  # type: ignore[attr-defined]
+    assert line.split()[:2] == ["12345678", "codex"]
+    assert "2.0 KB" in line
+    assert "long title" in line
 
 
 @pytest.fixture(autouse=True)

@@ -54,6 +54,8 @@ from steptrace.store import ADAPTERS, Settings, inside, load_run, resolve, safe_
 SKIP_EXIT = 125
 """Exit code meaning "cannot test this state", as in `git bisect run`."""
 OUTPUT_TAIL = 4000
+MAX_PASS_PROBES = 8
+"""States tried in search of one that passes, when the test fails at the base commit."""
 MARKER = "steptrace-bisect.json"
 CACHE_VERSION = 2
 """Part of every cache key; raise it when earlier verdicts can no longer be trusted."""
@@ -554,13 +556,16 @@ class _Bisect:
                 self.probe(i)
             return self._linear(last)
         start, end = self.probe(0), self.probe(last)
-        if start.verdict == "fail":
-            return self._result("fails_at_start")
-        if end.verdict == "pass":
-            return self._result("no_failure")
-        if "skip" in (start.verdict, end.verdict):
-            return self._result("inconclusive", candidates=self._steps(1, last))
         good, bad = 0, last
+        if start.verdict == "fail":
+            passing = self._later_pass(last) if end.verdict == "fail" else None
+            if passing is None:
+                return self._result("fails_at_start")
+            good = passing
+        elif end.verdict == "pass":
+            return self._result("no_failure")
+        elif "skip" in (start.verdict, end.verdict):
+            return self._result("inconclusive", candidates=self._steps(1, last))
         while bad - good > 1:
             verdict = self._probe_around(good, bad)
             if verdict is None:
@@ -573,6 +578,25 @@ class _Bisect:
             else:
                 bad = index
         return self._result("found", good=good, bad=bad)
+
+    def _later_pass(self, last: int) -> int | None:
+        """A state where a test that fails at the base commit passes, spread over the session.
+
+        A test the session added, or a test of code it added, cannot pass any earlier.
+        """
+        tried = 0
+        parts = 2
+        while parts <= 2 * last and tried < MAX_PASS_PROBES:
+            # Halves, then quarters, … later states first: the test exists there.
+            for k in range(parts - 1, 0, -2):
+                i = last * k // parts
+                if i in self.probes or tried == MAX_PASS_PROBES:
+                    continue
+                tried += 1
+                if self.probe(i).verdict == "pass":
+                    return i
+            parts *= 2
+        return None
 
     def _probe_around(self, good: int, bad: int) -> tuple[int, Verdict] | None:
         """Tests the middle of (good, bad); on skip, the nearest untested states instead."""
@@ -605,7 +629,7 @@ class _Bisect:
                 )
             previous = probe
         broke = [t for t in transitions if t.kind == "broke"]
-        if self.probes[0].verdict == "fail":
+        if self.probes[0].verdict == "fail" and (self.probes[last].verdict != "fail" or not broke):
             return self._result("fails_at_start", transitions=transitions)
         if not broke:
             return self._result("no_failure", transitions=transitions)
@@ -691,6 +715,16 @@ class _Bisect:
             advice = missing_dependency(self.probes[0].output, self.cwd)
             if advice:
                 warnings.append(advice)
+            elif not self.args.linear and self.probes[len(self.states) - 1].verdict == "fail":
+                warnings.append(
+                    "It failed in every state tried. If the session added the test, --linear"
+                    " looks in all of them for one where it passes."
+                )
+        if result == "found" and self.probes[0].verdict == "fail":
+            warnings.append(
+                "The test also fails at the base commit and starts to pass during the session,"
+                " which is normal if the session added it or the code it tests."
+            )
         flaky = [p for p in self.probes.values() if p.flaky]
         if flaky:
             where = ", ".join("base" if p.step is None else f"#{p.step}" for p in flaky)

@@ -231,6 +231,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ops/skill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Print a skill that teaches your coding agent to use steptrace. */
+        post: operations["skill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ops/step": {
         parameters: {
             query?: never;
@@ -875,6 +892,13 @@ export interface components {
         };
         /** @enum {string} */
         SideEffects: "none" | "files" | "opaque" | "unknown";
+        /** SkillInput */
+        SkillInput: Record<string, never>;
+        /** SkillOutput */
+        SkillOutput: {
+            /** Text */
+            text: string;
+        };
         /**
          * SourceRef
          * @description Where a step's raw entry lives in the agent's log, for lazy full-detail reads.
@@ -1498,6 +1522,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillOutput"];
                 };
             };
             /** @description Validation Error */
