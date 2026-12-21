@@ -310,7 +310,7 @@ class _Cache:
         self.path = path
         try:
             loaded = json.loads(path.read_text(encoding="utf-8"))
-        except OSError, ValueError:
+        except (OSError, ValueError):
             loaded = {}
         self.data: dict[str, dict[str, Any]] = loaded if isinstance(loaded, dict) else {}
 

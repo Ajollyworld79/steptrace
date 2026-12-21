@@ -156,7 +156,7 @@ def _detected(agent: Agent) -> list[Folder]:
 def added_folders(home: Path) -> dict[Agent, list[str]]:
     try:
         data = json.loads((home / FOLDERS_FILE).read_text(encoding="utf-8"))
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return {}
     if not isinstance(data, dict):
         return {}
@@ -215,7 +215,7 @@ class Settings:
         return roots
 
     @classmethod
-    def from_env(cls) -> Settings:
+    def from_env(cls) -> "Settings":
         home = _env_path("STEPTRACE_HOME") or Path.home() / ".steptrace"
         private_home(home)
         folders: list[Folder] = []
@@ -363,7 +363,7 @@ def load_run(settings: Settings, summary: RunSummary) -> Run:
     stamp = cache_stamp(source)
     try:
         cached = CachedRun.model_validate_json(cache_file.read_bytes())
-    except OSError, ValueError:
+    except (OSError, ValueError):
         cached = None
     if cached is not None and cached.stamp == stamp:
         return cached.run

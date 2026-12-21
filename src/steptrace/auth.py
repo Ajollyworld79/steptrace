@@ -95,7 +95,7 @@ class AuthStore:
     """Login link hash -> expiry (monotonic); only in this process, gone after a restart."""
 
     @classmethod
-    def in_memory(cls, token: str) -> AuthStore:
+    def in_memory(cls, token: str) -> "AuthStore":
         return cls(home=None, _token=token)
 
     @property
@@ -142,7 +142,7 @@ class AuthStore:
                     data = json.loads(text)
                     self._sessions, self._sessions_bound = data["sessions"], data["token"]
                     self._sessions_text = text
-            except OSError, ValueError, KeyError:
+            except (OSError, ValueError, KeyError):
                 self._sessions, self._sessions_bound, self._sessions_text = {}, "", ""
         if self._sessions_bound != bound:
             self._sessions, self._sessions_bound = {}, bound
@@ -196,7 +196,7 @@ class AuthStore:
             return
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except OSError, ValueError:
+        except (OSError, ValueError):
             self._user, self._hash = None, None
             return
         self._user, self._hash = data.get("user"), data.get("scrypt")
@@ -238,7 +238,7 @@ class AuthStore:
                 expected,
                 (int(str(stored["n"])), int(str(stored["r"])), int(str(stored["p"]))),
             )
-        except KeyError, ValueError:
+        except (KeyError, ValueError):
             return None
 
     def set_password(self, user: str, password: str) -> None:

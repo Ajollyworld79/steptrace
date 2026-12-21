@@ -169,7 +169,7 @@ def _package_json(cwd: Path) -> list[TestCommand]:
         scripts = (
             json.loads((cwd / "package.json").read_text(encoding="utf-8")).get("scripts") or {}
         )
-    except OSError, ValueError, AttributeError:
+    except (OSError, ValueError, AttributeError):
         return []
     runner = next(
         (
@@ -199,7 +199,7 @@ def _python(cwd: Path) -> list[TestCommand]:
     try:
         pyproject = tomllib.loads((cwd / "pyproject.toml").read_text(encoding="utf-8"))
         uses_pytest = uses_pytest or "pytest" in pyproject.get("tool", {})
-    except OSError, ValueError:
+    except (OSError, ValueError):
         pass
     tests = cwd / "tests"
     if not uses_pytest and not (tests.is_dir() and any(tests.glob("test_*.py"))):

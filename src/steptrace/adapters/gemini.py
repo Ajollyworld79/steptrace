@@ -373,7 +373,7 @@ class GeminiAdapter:
         # named after the sha256 of the path, which the session records as projectHash.
         try:
             data = json.loads((project.parent.parent / "projects.json").read_bytes())
-        except OSError, ValueError:
+        except (OSError, ValueError):
             return None
         projects = data.get("projects") if isinstance(data, dict) else None
         if not isinstance(projects, dict):

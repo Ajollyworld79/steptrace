@@ -102,7 +102,7 @@ def _workspace(path: Path) -> dict[str, str]:
         return {}
     try:
         text = (path.parent / "workspace.yaml").read_text(encoding="utf-8")
-    except OSError, UnicodeDecodeError:
+    except (OSError, UnicodeDecodeError):
         return {}
     out: dict[str, str] = {}
     for raw in text.splitlines():
@@ -548,7 +548,7 @@ class _PatchFile:
     move_to: str | None = None
     added: list[str] = field(default_factory=list)
     """Lines of an added file."""
-    chunks: list[_Chunk] = field(default_factory=list)
+    chunks: list["_Chunk"] = field(default_factory=list)
 
 
 @dataclass

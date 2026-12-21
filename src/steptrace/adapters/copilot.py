@@ -86,7 +86,7 @@ def _load_chat(path: Path, tracker: DriftTracker) -> dict[str, Any]:
                 state = mutation.get("v")
             else:
                 _mutate(state, mutation)
-        except ValueError, KeyError, IndexError, TypeError, AttributeError:
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             tracker.unparsable += 1
     return state if isinstance(state, dict) else {}
 
@@ -181,7 +181,7 @@ def _workspace_folders(chat: Path, tracker: DriftTracker) -> list[str]:
         return []  # a chat opened without a folder
     try:
         data = json.loads((chat.parent.parent / "workspace.json").read_bytes())
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return []
     folder = _fs_path(tracker.get(data, "folder"))
     if folder:
@@ -191,7 +191,7 @@ def _workspace_folders(chat: Path, tracker: DriftTracker) -> list[str]:
         return []
     try:
         config = _jsonc(Path(workspace).read_text(encoding="utf-8"))
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return []
     out = []
     for entry in config.get("folders", []) if isinstance(config, dict) else []:

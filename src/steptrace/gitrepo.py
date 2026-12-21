@@ -173,7 +173,7 @@ REMEMBERED = "repos.json"
 def _remembered(home: Path) -> dict[str, str]:
     try:
         data = json.loads((home / REMEMBERED).read_text(encoding="utf-8"))
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return {}
     return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
 

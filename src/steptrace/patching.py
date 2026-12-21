@@ -34,7 +34,7 @@ class Text:
     trailing_newline: bool = True
 
     @classmethod
-    def parse(cls, text: str) -> Text:
+    def parse(cls, text: str) -> "Text":
         if text == "":
             return cls([], trailing_newline=False)
         trailing = text.endswith("\n")

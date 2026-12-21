@@ -159,7 +159,7 @@ class ClaudeCodeAdapter:
         sidecar = path.with_suffix("") / "custom-title.json"
         try:
             data = json.loads(sidecar.read_text(encoding="utf-8"))
-        except OSError, ValueError:
+        except (OSError, ValueError):
             return None
         title = data.get("customTitle") if isinstance(data, dict) else None
         return title if isinstance(title, str) and title else None
@@ -477,7 +477,7 @@ class ClaudeCodeAdapter:
             try:
                 # Bytes as written: text mode would turn CRLF files into LF on Windows.
                 content = (backups_dir / str(name)).read_bytes().decode()
-            except OSError, UnicodeDecodeError:
+            except (OSError, UnicodeDecodeError):
                 return None
         path = rel if Path(rel).is_absolute() else str(Path(cwd) / rel)
         return Truth(path=path, at=at, content=content, source=f"file-history {name or 'absent'}")

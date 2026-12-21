@@ -6,15 +6,15 @@ A coding agent works through 100–200 steps, reports "tests pass", and somethin
 
 ## Try it in 30 seconds
 
-Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.14 by itself) and git:
+Needs [uv](https://docs.astral.sh/uv/) (it installs Python by itself) and git:
 
 ```sh
-uv tool install agent-steptrace    # or: pipx install agent-steptrace (needs Python 3.14)
+uv tool install agent-steptrace    # or: pipx install agent-steptrace (needs Python 3.13 or newer)
 steptrace demo               # a small repo plus a recorded 53-step Claude Code session
 steptrace bisect demo --test "python3 -m unittest -q"
 ```
 
-With Python 3.14 already installed, `pip install agent-steptrace` works too; a virtual environment keeps it apart from your other packages. On PyPI it is called `agent-steptrace`; the command is `steptrace`.
+With Python 3.13 or newer already installed, `pip install agent-steptrace` works too; a virtual environment keeps it apart from your other packages. On PyPI it is called `agent-steptrace`; the command is `steptrace`.
 
 On Windows, write `python` instead of `python3`, and install [Git for Windows](https://gitforwindows.org/). To run it from a clone instead, see [Development](#development).
 

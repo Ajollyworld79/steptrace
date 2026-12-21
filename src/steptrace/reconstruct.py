@@ -569,7 +569,7 @@ def load_reconstruction(
     cache = settings.home / "cache" / "recon" / f"{run.agent}-{safe_name(run.session_id)}.json"
     try:
         cached = _CachedRecon.model_validate_json(cache.read_bytes())
-    except OSError, ValueError:
+    except (OSError, ValueError):
         cached = None
     if cached is not None and cached.stamp == stamp and Path(cached.recon.repo).is_dir():
         return cached.recon

@@ -526,7 +526,7 @@ class OmpAdapter:
                 continue
             try:
                 child = self.parse(log)
-            except OSError, ValueError:
+            except (OSError, ValueError):
                 tracker.warnings.append(f"Subagent log {log.name} could not be read.")
                 continue
             name = log.stem.rsplit(".", 1)[-1]
@@ -803,7 +803,7 @@ def _ledger_refs(step: Step) -> list[SourceRef]:
 def _ledger_time(entry: dict[str, Any]) -> datetime | None:
     try:
         return datetime.fromtimestamp(int(entry["at"]) / 1000, tz=UTC)
-    except KeyError, TypeError, ValueError:
+    except (KeyError, TypeError, ValueError):
         return None
 
 
