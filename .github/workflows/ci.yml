@@ -60,3 +60,20 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --quiet
       - run: uv run pytest -q
+
+  # Bisects a small real project in each language; the runner image has the toolchains.
+  languages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      STEPTRACE_ALL_LANGUAGES: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.3"
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked --quiet
+      - run: uv run pytest -m languages --durations=0

@@ -291,7 +291,8 @@ def test_setup_runs_per_state_and_its_failure_skips(codex: Path) -> None:
     ok = bisect("test -f .ready && test -f c.py", setup="touch .ready")
     assert ok.first_bad_step == 5
 
-    broken = bisect("test -f c.py", setup="exit 3")
+    broken = bisect("test -f c.py", setup="echo no network; exit 3")
+    assert broken.warnings == ["The --setup command failed (setup exited 3) / no network"]
     assert broken.result == "inconclusive"
     assert "setup exited 3" in broken.probes[0].output
 

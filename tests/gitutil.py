@@ -28,6 +28,7 @@ def make_repo(path: Path, files: dict[str, str] = BASE_FILES) -> str:
     path.mkdir(parents=True)
     git(path, "init", "-q", "-b", "main")
     for name, content in files.items():
+        (path / name).parent.mkdir(parents=True, exist_ok=True)
         (path / name).write_text(content, encoding="utf-8", newline="")
     git(path, "add", ".")
     git(path, "commit", "-q", "-m", "base")

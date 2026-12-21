@@ -77,8 +77,11 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
-markers = ["build_cache: runs bisect with its real wait between states"]
+addopts = "-q --strict-markers -m 'not languages'"
+markers = [
+    "build_cache: runs bisect with its real wait between states",
+    "languages: needs other languages' toolchains and the network; run with -m languages",
+]
 
 [dependency-groups]
 dev = [

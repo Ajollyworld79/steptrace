@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- When the `--setup` command fails, bisect says so and shows the end of its output.
+
 ## 0.1.2
 
 Upgrade if you bisect Python or `make` projects: earlier versions could give a wrong answer there.

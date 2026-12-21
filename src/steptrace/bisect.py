@@ -717,7 +717,14 @@ class _Bisect:
                     " be one of them."
                 )
         if result == "inconclusive":
-            warnings.append("Every state in the remaining range was skipped (exit 125 or timeout).")
+            failed = next((p for p in self.probes.values() if p.output.startswith("setup ")), None)
+            if failed is None:
+                reason = "Every state in the remaining range was skipped (exit 125 or timeout)."
+            else:
+                # The reason, and the last lines of what the setup command printed.
+                status, *lines = failed.output.strip().splitlines()
+                reason = " / ".join([f"The --setup command failed ({status})", *lines[-3:]])
+            warnings.append(reason)
         return warnings
 
     def _rebuild_warnings(self, good: int | None, bad: int) -> list[str]:
