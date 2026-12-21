@@ -46,6 +46,7 @@ from steptrace.operations import (
 )
 from steptrace.reconstruct import WRITES, FileVersion, Reconstruction, load_reconstruction
 from steptrace.redact import shell_path, shown_path
+from steptrace.report import markdown_report
 from steptrace.run_ops import RUN_HELP
 from steptrace.state_ops import REPO_HELP
 from steptrace.store import ADAPTERS, Settings, inside, load_run, resolve, safe_name
@@ -130,6 +131,8 @@ class BisectOutput(BaseModel):
     context: list[StepNote] = Field(default_factory=list)
     """The prompt and the agent's words leading up to the first bad step."""
     warnings: list[str] = Field(default_factory=list)
+    report: str = ""
+    """The result as Markdown, for an issue or for the agent that has to fix it."""
 
 
 @dataclass(frozen=True)
@@ -641,6 +644,14 @@ class _Bisect:
             out.culprit = ADAPTERS[self.run.agent].detail(self.run, self.run.steps[step])
             out.context = self._context(step)
         out.warnings = self._warnings(good, bad, result)
+        failing = failing_tests(self.probes[bad].output) if bad is not None else set()
+        out.report = markdown_report(
+            out,
+            agent=self.run.agent,
+            cwd=self.run.cwd,
+            failing=sorted(failing),
+            headline=_headline(out),
+        )
         return out
 
     def _writes(self, index: int) -> bool:
@@ -769,9 +780,8 @@ def _bisect(args: BisectInput, progress: Progress) -> BisectOutput:
     return _Bisect(args, run, recon, settings, progress).search()
 
 
-def _render(out: BisectOutput) -> RenderableType:
-    style = {"found": "bold red", "no_failure": "bold green", "fails_at_start": "bold yellow"}
-    headline = {
+def _headline(out: BisectOutput) -> str:
+    return {
         "found": f"First bad step: #{out.first_bad_step}"
         + (
             f" (last good: #{out.last_good_step})"
@@ -787,9 +797,13 @@ def _render(out: BisectOutput) -> RenderableType:
             else "."
         ),
     }[out.result]
+
+
+def _render(out: BisectOutput) -> RenderableType:
+    style = {"found": "bold red", "no_failure": "bold green", "fails_at_start": "bold yellow"}
     tested = sum(not p.cached for p in out.probes)
     parts: list[RenderableType] = [
-        Text(headline, style=style.get(out.result, "bold yellow")),
+        Text(_headline(out), style=style.get(out.result, "bold yellow")),
         Text(
             f"{len(out.probes)} states tested ({tested} new, {len(out.probes) - tested} cached) in"
             f" {shown_path(out.workdir)}",
@@ -834,6 +848,7 @@ OPERATIONS: list[AnyOperation] = [
             output_model=BisectOutput,
             run=_bisect,
             render=_render,
+            markdown=lambda out: out.report,
             long_running=True,
         )
     )

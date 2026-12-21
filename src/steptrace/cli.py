@@ -23,6 +23,7 @@ console = Console()
 err_console = Console(stderr=True)
 
 _JSON_PARAM = "json_output"
+_MARKDOWN_PARAM = "markdown_output"
 
 
 def _render_fields(out: BaseModel) -> Table:
@@ -35,8 +36,8 @@ def _render_fields(out: BaseModel) -> Table:
 def _make_command(op: AnyOperation) -> Any:
     params: list[inspect.Parameter] = []
     for field_name, field in op.input_model.model_fields.items():
-        if field_name == _JSON_PARAM:
-            raise ValueError(f"{op.name}: input field {_JSON_PARAM!r} is reserved")
+        if field_name in (_JSON_PARAM, _MARKDOWN_PARAM):
+            raise ValueError(f"{op.name}: input field {field_name!r} is reserved")
         flag = "--" + field_name.replace("_", "-")
         required = field.default is PydanticUndefined and field.default_factory is None
         default: Any = ... if required else field.get_default(call_default_factory=True)
@@ -62,9 +63,20 @@ def _make_command(op: AnyOperation) -> Any:
             default=False,
         )
     )
+    if op.markdown:
+        option = typer.Option("--markdown", help="Print a Markdown report, to share or to pipe.")
+        params.append(
+            inspect.Parameter(
+                _MARKDOWN_PARAM,
+                inspect.Parameter.KEYWORD_ONLY,
+                annotation=Annotated[bool, option],
+                default=False,
+            )
+        )
 
     def command(**kwargs: Any) -> None:
         as_json = kwargs.pop(_JSON_PARAM)
+        as_markdown = kwargs.pop(_MARKDOWN_PARAM, False)
         try:
             args = op.input_model(**kwargs)
         except ValidationError as exc:
@@ -79,6 +91,8 @@ def _make_command(op: AnyOperation) -> Any:
             raise typer.Exit(1) from exc
         if as_json:
             console.print_json(out.model_dump_json())
+        elif as_markdown and op.markdown:
+            typer.echo(op.markdown(out), nl=False)
         else:
             console.print(op.render(out) if op.render else _render_fields(out))
 

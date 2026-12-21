@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `steptrace bisect --markdown` prints a report to paste into an issue or give to the agent that
+  has to fix the bug. The web UI has the same report with a copy button.
+- Fixed: the web UI went blank when you switched page before the previous one had finished
+  loading.
+- Fixed: in the web UI, the suggested test command stayed that of the previous session after
+  you picked another one.
 - When the `--setup` command fails, bisect says so and shows the end of its output.
 
 ## 0.1.2

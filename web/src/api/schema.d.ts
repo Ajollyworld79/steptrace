@@ -394,6 +394,11 @@ export interface components {
             /** Repo */
             repo: string;
             /**
+             * Report
+             * @default
+             */
+            report: string;
+            /**
              * Result
              * @enum {string}
              */

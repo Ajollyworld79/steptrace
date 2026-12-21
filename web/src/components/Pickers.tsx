@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { components } from "../api/schema";
 import { useOps } from "../context";
@@ -86,13 +86,16 @@ export function CommandPicker({ run, ...props }: PickerProps & { run: string }) 
     };
   }, [ops, run, available]);
 
-  // Start from the best guess rather than an empty box.
-  const first = suggestions?.[0]?.command;
+  // Start from the best guess rather than an empty box, and replace that guess (never what
+  // the user typed) when another session is picked.
+  const guess = useRef("");
   useEffect(() => {
-    if (first && !value) onChange(first);
+    if (!suggestions || (value && value !== guess.current)) return;
+    guess.current = suggestions[0]?.command ?? "";
+    if (guess.current !== value) onChange(guess.current);
     // Only when suggestions arrive; clearing the box later must stay possible.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [first]);
+  }, [loaded, run]);
 
   const options = useMemo<Option[]>(
     () => (suggestions ?? []).map((c) => ({ value: c.command, label: c.command, detail: c.source })),

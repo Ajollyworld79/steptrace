@@ -75,6 +75,41 @@ def test_finds_first_bad_step_with_context(codex: Path) -> None:
     assert any("#4" in w for w in out.warnings)
 
 
+def test_report_tells_the_whole_story_as_markdown(codex: Path) -> None:
+    out = bisect("test -f c.py || { echo 'FAILED t.py::a'; echo '```'; false; }")
+    report = out.report
+    assert report.startswith("# Step #5 broke the test\n")
+    assert "passes after #3 and fails after step #5 of a codex session" in report
+    assert "- `t.py::a`" in report
+    # A fence in the output must not end the block it is quoted in.
+    assert "````text\nFAILED t.py::a\n```\n````" in report
+    assert "delete `c.py`" in report  # relative to the repository
+    assert "**#0 user**\n\n> " in report
+    assert "## Reasons for doubt" in report
+    assert "find the cause in the current files" in report
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Git Bash prints /c/… paths")
+@pytest.mark.parametrize("pwd", ["pwd -L", "pwd -P"])
+def test_report_does_not_send_an_agent_to_the_clone(codex: Path, pwd: str) -> None:
+    out = bisect(f'test -f c.py || {{ echo "`{pwd}`/c.py:1: gone"; false; }}')
+    assert "text\nc.py:1: gone\n" in out.report
+
+
+def test_report_without_a_culprit_is_only_the_answer(codex: Path) -> None:
+    report = bisect("true").report
+    assert "The test passes at the end of the session" in report
+    assert "What now" not in report
+
+
+def test_markdown_option_prints_the_report_unwrapped(codex: Path) -> None:
+    result = CliRunner().invoke(
+        build_cli(default_registry()), ["bisect", "2222", "--test", "test -f c.py", "--markdown"]
+    )
+    assert result.exit_code == 0
+    assert result.stdout == bisect("test -f c.py").report
+
+
 def test_unknown_content_keeps_the_last_known_version(env: Path) -> None:
     repo = env / "proj"
     base = make_repo(repo)

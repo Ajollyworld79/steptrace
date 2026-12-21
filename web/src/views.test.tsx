@@ -1,11 +1,14 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
-import type { OperationInfo } from "./api/client";
+import type { JsonObject, OperationInfo } from "./api/client";
 import type { components } from "./api/schema";
 import { App } from "./App";
 import { fieldsFromSchema } from "./components/OperationForm";
+import { CommandPicker } from "./components/Pickers";
+import { OpsContext, type OpsContextValue } from "./context";
 
 type Schemas = components["schemas"];
 
@@ -125,6 +128,7 @@ const bisectResult = {
   ],
   context: [{ index: 0, kind: "user", text: "Fix the parser" }],
   warnings: ["1 opaque step(s) ran in between (#3)"],
+  report: "# Step #2 broke the test\n",
   culprit: detail,
 };
 
@@ -303,6 +307,53 @@ describe("session views", () => {
     expect(asked.at(-1)).toEqual({ run: runId });
   });
 
+  it("ignores a result that arrives after its page was left", async () => {
+    const api = mockApi();
+    let finish!: (response: Response) => void;
+    const list = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string, init?: RequestInit) =>
+        path === "/api/ops/ls" ? list : api(path, init),
+      ),
+    );
+    render(<App token="tok" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Timeline" }));
+    // The session list the landing page asked for; the timeline cannot render it.
+    await act(async () => finish(new Response(JSON.stringify({ total: 0, runs: [] }), { status: 200 })));
+    expect(screen.getByRole("heading", { name: "Timeline" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run" })).toBeEnabled();
+  });
+
+  it("replaces a suggested test command, but not a typed one, when the session changes", async () => {
+    const run = vi.fn(async (_: string, input: JsonObject) => ({
+      commands: input.run === "none" ? [] : [{ command: `test ${String(input.run)}`, source: "" }],
+    }));
+    const ops = { run, has: () => true } as unknown as OpsContextValue;
+    function Picker({ session }: { session: string }) {
+      const [value, setValue] = useState("");
+      return (
+        <OpsContext.Provider value={ops}>
+          <CommandPicker id="t" value={value} onChange={setValue} run={session} />
+        </OpsContext.Provider>
+      );
+    }
+    const { rerender } = render(<Picker session="a" />);
+    const box = screen.getByRole("combobox");
+    await waitFor(() => expect(box).toHaveValue("test a"));
+    rerender(<Picker session="b" />);
+    await waitFor(() => expect(box).toHaveValue("test b"));
+    rerender(<Picker session="none" />);
+    await waitFor(() => expect(box).toHaveValue(""));
+    await userEvent.type(box, "mine");
+    rerender(<Picker session="a" />);
+    await waitFor(() => expect(run).toHaveBeenLastCalledWith("tests", { run: "a" }));
+    await act(async () => {});
+    expect(box).toHaveValue("mine");
+  });
+
   it("virtualizes a long timeline, filters it and loads step details", async () => {
     mockApi();
     render(<App token="tok" />);
@@ -363,6 +414,12 @@ describe("session views", () => {
     expect(result).toHaveTextContent("First bad step: #2 (last good: base)");
     expect(result).toHaveTextContent("1 opaque step(s) ran in between");
     expect(result).toHaveTextContent("Fix the parser");
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    await userEvent.click(within(result).getByText("Report for an issue or your agent"));
+    await userEvent.click(within(result).getByRole("button", { name: "Copy as Markdown" }));
+    expect(await within(result).findByText("Copied")).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith("# Step #2 broke the test\n");
     const rows = within(list).getAllByRole("listitem");
     expect(rows.find((r) => r.textContent?.includes("Edit"))).toHaveClass("bisect-culprit");
     expect(rows.find((r) => r.textContent?.includes("Bash"))).toHaveClass("bisect-fail");

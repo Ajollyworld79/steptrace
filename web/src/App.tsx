@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ApiError,
@@ -83,6 +83,9 @@ export function App({ token }: { token: string | null }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [page, setPage] = useState<Page | null>(null);
   const [run, setRun] = useState<RunState>({ status: "idle" });
+  // Only the latest call may show its result: one that finishes after the user has left the
+  // page belongs to another operation, whose view cannot render it.
+  const latestCall = useRef(0);
   const [sessionsVersion, setSessionsVersion] = useState(0);
   const [login, setLogin] = useState<AuthStatus | null>(null);
   const [loginVersion, setLoginVersion] = useState(0);
@@ -108,6 +111,7 @@ export function App({ token }: { token: string | null }) {
   }, [token, loginVersion]);
 
   const navigate = useCallback((operation: string, input: JsonObject) => {
+    latestCall.current++;
     setRun({ status: "idle" });
     setPage((p) => ({ operation, initial: input, autoRun: true, key: (p?.key ?? 0) + 1 }));
     window.scrollTo?.({ top: 0 });
@@ -159,10 +163,14 @@ export function App({ token }: { token: string | null }) {
 
   const execute = (input: JsonObject) => {
     if (!op) return;
-    setRun({ status: "running", progress: [], fraction: null });
+    const id = ++latestCall.current;
+    const show = (next: RunState | ((r: RunState) => RunState)) => {
+      if (id === latestCall.current) setRun(next);
+    };
+    show({ status: "running", progress: [], fraction: null });
     const call = op.long_running
       ? runJob(token, op.name, input, (event) =>
-          setRun((r) =>
+          show((r) =>
             r.status === "running"
               ? { ...r, progress: [...r.progress, event.message], fraction: event.fraction ?? r.fraction }
               : r,
@@ -171,11 +179,11 @@ export function App({ token }: { token: string | null }) {
       : runOperation(token, op.name, input);
     call
       .then((output) => {
-        setRun({ status: "done", output });
+        show({ status: "done", output });
         if (CHANGES_SESSIONS[op.name]) setSessionsVersion((v) => v + 1);
       })
       .catch((err: unknown) =>
-        setRun({ status: "error", message: err instanceof Error ? err.message : String(err) }),
+        show({ status: "error", message: err instanceof Error ? err.message : String(err) }),
       );
   };
 
@@ -197,6 +205,7 @@ export function App({ token }: { token: string | null }) {
                       aria-current={item.key === page?.operation ? "page" : undefined}
                       title={item.summary}
                       onClick={() => {
+                        latestCall.current++;
                         setPage((p) => ({ operation: item.key, autoRun: false, key: (p?.key ?? 0) + 1 }));
                         setRun({ status: "idle" });
                       }}

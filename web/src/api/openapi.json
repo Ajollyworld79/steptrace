@@ -173,6 +173,11 @@
             "title": "Repo",
             "type": "string"
           },
+          "report": {
+            "default": "",
+            "title": "Report",
+            "type": "string"
+          },
           "result": {
             "enum": [
               "found",

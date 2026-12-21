@@ -54,6 +54,8 @@ class Operation[I: BaseModel, O: BaseModel]:
     run: Callable[[I, Progress], O]
     render: Callable[[O], RenderableType] | None = None
     """Optional terminal rendering; without it the CLI prints the output fields."""
+    markdown: Callable[[O], str] | None = None
+    """The result as Markdown to share; adds `--markdown` to the CLI command."""
     long_running: bool = False
     """The web UI runs it as a job and streams its progress."""
 

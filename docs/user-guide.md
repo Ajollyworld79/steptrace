@@ -119,6 +119,14 @@ Read the warnings. Bisect tells you when:
 
 Results are cached per state and command, so running bisect again is quick. The last line prints the folder of the clone, so you can rerun any state by hand.
 
+### Passing the result on
+
+`steptrace bisect <id> --test "<command>" --markdown` prints the result as a Markdown report: how the test fails, the culprit's diff, what led to it, the warnings and what to do next. In the UI, open **Report for an issue or your agent** and copy it. Use it to:
+- **File an issue:** paste it.
+- **Have an agent fix it:** paste it into the agent's chat, or save it with `> report.md` and ask the agent to read that file and fix the bug. An agent that can run shell commands can also run the command itself.
+
+Recognised credentials are masked and your home folder is shown as `~`, but the report quotes your code, your messages and the agent's. Read it before you post it publicly.
+
 ## Sessions whose repository has moved
 
 steptrace finds a session's repository by its working folder. If you have moved it, steptrace looks for a folder with the same name in your home folder (or in `STEPTRACE_REPO_SEARCH`, a list of folders separated by `:`, or `;` on Windows) and remembers what it finds in `~/.steptrace/repos.json`. Otherwise, pass `--repo <path>` once, or fill in **Repository path** in the UI, and it is remembered too.
