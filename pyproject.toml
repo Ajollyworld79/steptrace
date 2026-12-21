@@ -1,8 +1,8 @@
 [project]
 name = "agent-steptrace"
-version = "0.1.1"
+version = "0.1.2"
 description = "Find the step that broke it: bisect, verify and rebuild your coding agent's sessions (Claude Code, Codex, Copilot, omp and more)."
-readme = "README.md"
+dynamic = ["readme"]
 requires-python = ">=3.13"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -35,14 +35,20 @@ dependencies = [
 Homepage = "https://github.com/Ajollyworld79/steptrace"
 Documentation = "https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md"
 Issues = "https://github.com/Ajollyworld79/steptrace/issues"
+Changelog = "https://github.com/Ajollyworld79/steptrace/blob/main/CHANGELOG.md"
 Author = "https://gustavchristensen.dev/"
 
 [project.scripts]
 steptrace = "steptrace.cli:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
+
+# The PyPI page: the README followed by the changelog, so each release says what changed.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }, { text = "\n" }, { path = "CHANGELOG.md" }]
 
 [tool.hatch.build]
 # The built web UI is gitignored, so it has to be force-included as an artifact, in the
@@ -71,7 +77,8 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q --strict-markers"
+markers = ["build_cache: runs bisect with its real wait between states"]
 
 [dependency-groups]
 dev = [

@@ -7,6 +7,8 @@ Steps #4 (exec) and #6, #8 are opaque.
 
 import json
 import shlex
+import sys
+import time
 from pathlib import Path
 
 import click
@@ -14,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
+from steptrace import demo
 from steptrace.api import create_app
 from steptrace.auth import AuthStore
 from steptrace.bisect import (
@@ -22,7 +25,9 @@ from steptrace.bisect import (
     Workdir,
     _bisect,
     build_states,
+    editable_sources,
     failing_tests,
+    missing_dependency,
     verdict_of,
 )
 from steptrace.blobs import BlobStore
@@ -104,10 +109,105 @@ def test_unknown_content_keeps_the_last_known_version(env: Path) -> None:
             {"src/a.test.ts > adds", "src/b.test.ts > subtracts"},
         ),
         ("3 passed in 0.1s\n", set()),
+        ("FAIL: test_a (test_calc.T.test_a)\n", {"test_a (test_calc.T.test_a)"}),
+        ("FAILED (failures=1)\n", set()),
+        # The time differs between runs of the same test; the heading is not a test.
+        ("\u2716 add (1.25ms)\n\u2716 failing tests:\n", {"add"}),
+        ("--- FAIL: TestAdd (0.0s)\n    --- FAIL: TestAdd/n (0.0s)\n", {"TestAdd", "TestAdd/n"}),
+        ("test tests::adds ... FAILED\ntest tests::ok ... ok\n", {"tests::adds"}),
+        (
+            "[ERROR] Failures: \n[ERROR]   CalcTest.add:12 expected: <5> but was: <-1>\n",
+            {"CalcTest.add"},
+        ),
+        ("CalcTest > add() FAILED\n", {"CalcTest > add()"}),
+        ("  Failed Shop.CalcTests.Add [12 ms]\n", {"Shop.CalcTests.Add"}),
+        ("rspec ./spec/calc_spec.rb:4 # Calc adds\n", {"Calc adds"}),
+        ("1) CalcTest::testAdd\n", {"CalcTest::testAdd"}),
+        ("Test Case '-[Calc testAdd]' failed (0.1 seconds)\n", {"-[Calc testAdd]"}),
     ],
 )  # fmt: skip
 def test_failing_tests_from_common_runners(output: str, names: set[str]) -> None:
     assert failing_tests(output) == names
+
+
+@pytest.mark.build_cache
+def test_an_edit_of_the_same_size_is_not_hidden_by_a_build_cache(
+    env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python reuses bytecode when the source has the same size and whole-second time."""
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    monkeypatch.delenv("PYTHONPYCACHEPREFIX", raising=False)
+    base = {"calc.py": "# v0\ndef add(a, b):\n    return a + b\n"}
+    monkeypatch.setattr(demo, "BASE_FILES", base)
+
+    def story(r: demo._Recorder) -> None:
+        r.user("Improve it")
+        r.edit("calc.py", "v0", "v1")
+        r.edit("calc.py", "a + b", "a - b")
+        r.bug_step = r.steps - 1
+        r.edit("calc.py", "v1", "v2")
+
+    monkeypatch.setattr(demo, "_story", story)
+    recorded = demo._demo(demo.DemoInput(), _noop)
+    python = shlex.quote(Path(sys.executable).as_posix())
+
+    out = _bisect(
+        BisectInput(
+            run="demo", test=f"{python} -c 'import calc; assert calc.add(2, 3) == 5'", linear=True
+        ),
+        _noop,
+    )
+
+    assert [p.verdict for p in out.probes] == ["pass", "pass", "fail", "fail"]
+    assert out.first_bad_step == recorded.bug_step
+
+
+def test_a_clock_set_back_does_not_reuse_a_timestamp(env: Path) -> None:
+    repo = env / "proj"
+    base = make_repo(repo)
+    blobs = BlobStore(env / "blobs")
+    recon = Reconstruction(
+        run_id="r", repo=str(repo), located_by="session cwd", base_commit=base, base_note="",
+        versions=[FileVersion(step=3, path="a.py", blob=blobs.put("y\n"))],
+        checks=[], steps=[], outside_repo=[],
+    )  # fmt: skip
+    workdir = Workdir(env / "work", Repo(repo), recon, blobs)
+    # The last test ran at a time the clock, since set back, has not reached again.
+    workdir.used_at = time.time() + 5
+    workdir.switch(build_states(recon)[1])
+    assert int((env / "work" / "a.py").stat().st_mtime) > int(workdir.used_at)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX virtualenv layout and quoting")
+def test_editable_installs_are_imported_from_the_clone(tmp_path: Path) -> None:
+    repo, clone = tmp_path / "repo", tmp_path / "clone"
+    (repo / "src").mkdir(parents=True)
+    site = repo / ".venv" / "lib" / "python3.14" / "site-packages"
+    site.mkdir(parents=True)
+    (repo / ".venv" / "pyvenv.cfg").write_text("")
+    (site / "_editable_impl_x.pth").write_text(f"{repo / 'src'}\n")
+    (site / "other.pth").write_text(f"import something\n{tmp_path / 'elsewhere'}\n")
+
+    assert editable_sources(f"{repo}/.venv/bin/python -m pytest", repo, clone) == [clone / "src"]
+    assert editable_sources("python3 -m pytest", repo, clone) == []
+
+
+def test_a_missing_dependency_is_named_with_the_install_command(tmp_path: Path) -> None:
+    (tmp_path / "package.json").write_text("{}")
+    (tmp_path / "package-lock.json").write_text("{}")
+    advice = missing_dependency("> test\n> tsc\n\nsh: tsc: command not found\n", tmp_path)
+    assert advice is not None
+    assert "tsc: command not found" in advice
+    assert "--setup 'npm ci'" in advice
+    # The project's own missing file is a real failure, not a missing dependency.
+    assert missing_dependency("Error: Cannot find module './calc'\n", tmp_path) is None
+    assert missing_dependency("AssertionError: 4 != 5\n", tmp_path) is None
+
+
+def test_failing_at_start_explains_a_missing_tool(codex: Path) -> None:
+    out = bisect("no-such-tool-here")
+    assert out.result == "fails_at_start"
+    assert any("--setup" in w for w in out.warnings)
 
 
 def test_linear_blames_the_break_that_was_never_fixed(codex: Path) -> None:

@@ -1,9 +1,9 @@
 """tests: test commands worth trying with `bisect`, so nobody has to remember or type one.
 
 Two sources, best first: the commands the agent itself ran during the session (most often
-first), then what the repository declares (package.json scripts, pytest, Makefile, Cargo,
-Go). Paths into an untracked virtualenv or node_modules are made absolute, because bisect
-runs in a fresh clone where they do not exist.
+first), then what the repository declares (package.json scripts, pytest, Makefile, and the
+build files in `DECLARED`). Paths into an untracked virtualenv or node_modules are made
+absolute, because bisect runs in a fresh clone where they do not exist.
 """
 
 import json
@@ -34,8 +34,15 @@ from steptrace.run_ops import RUN_HELP
 from steptrace.store import ADAPTERS, Settings, load_run, resolve
 
 TEST_RUNNER = re.compile(
-    r"\b(?:pytest|py\.test|unittest|tox|nox|vitest|jest|mocha|node --test|go test|cargo test"
-    r"|(?:npm|pnpm|yarn|bun)(?: run)? test\S*|make (?:test|check)|check\.sh)\b"
+    r"\b(?:pytest|py\.test|unittest|tox|nox|manage\.py test"
+    r"|vitest|jest|mocha|node --test|deno test|playwright test|cypress run|tsc --noEmit"
+    r"|(?:npm|pnpm|yarn|bun)(?: run)? test\S*"
+    # Maven and Gradle: a test, check or verify goal, also as `:app:test` or `testDebugUnitTest`.
+    r"|(?:mvnw?|gradlew?)(?: \S+)*? (?:[\w:.-]*:)?(?:\w*[tT]est|check|verify)|sbt test"
+    r"|dotnet test|go test|cargo test|cargo nextest run|swift test|xcodebuild(?: \S+)*? test"
+    r"|rspec|rake (?:test|spec)|rails test|phpunit|pest|composer(?: run)? test|artisan test"
+    r"|mix test|flutter test|dart test|zig build test|ctest|bazel test"
+    r"|make (?:test|check)|check\.sh)\b"
 )
 MAX_LOOKUPS = 300
 """Matching tool calls whose full command is read; the newest win."""
@@ -44,10 +51,30 @@ LOCAL_TOOLS = re.compile(r"(?<![\w./-])(?:\./)?(\.venv/bin/|venv/bin/|node_modul
 RUNNERS = {
     "pytest", "py.test", "python", "python3", "uv", "uvx", "poetry", "pipenv", "tox", "nox",
     "npm", "pnpm", "yarn", "bun", "npx", "node", "vitest", "jest", "mocha", "make", "go",
-    "cargo", "check.sh", "cd", "env", "timeout",
+    "cargo", "check.sh", "cd", "env", "timeout", "deno", "playwright", "cypress", "tsc", "mvn",
+    "mvnw", "gradle", "gradlew", "sbt", "dotnet", "swift", "xcodebuild", "bundle", "rspec",
+    "rake", "rails", "phpunit", "pest", "composer", "php", "mix", "flutter", "dart", "zig",
+    "ctest", "bazel",
 }  # fmt: skip
 """Programs a test command may consist of; anything else (an editor, curl, a JS wrapper
 around a tool call) means it is not a plain test run."""
+DECLARED = (
+    (("Cargo.toml",), "cargo test"),
+    (("go.mod",), "go test ./..."),
+    (("mvnw",), "./mvnw test"),
+    (("pom.xml",), "mvn test"),
+    (("gradlew",), "./gradlew test"),
+    (("build.gradle", "build.gradle.kts"), "gradle test"),
+    (("*.sln", "*.slnx", "*.csproj", "*.fsproj"), "dotnet test"),
+    (("Package.swift",), "swift test"),
+    ((".rspec",), "bundle exec rspec"),
+    (("phpunit.xml", "phpunit.xml.dist"), "vendor/bin/phpunit"),
+    (("mix.exs",), "mix test"),
+    (("build.sbt",), "sbt test"),
+    (("deno.json", "deno.jsonc"), "deno test"),
+)
+"""Build files and the test command each implies. A wrapper comes before its tool."""
+WRAPPED = {"mvn test": "./mvnw test", "gradle test": "./gradlew test"}
 OUTPUT_FILTERS = {"tail", "head", "grep", "rg", "sed", "awk", "tee", "cat", "cut", "sort", "wc"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -177,6 +204,7 @@ def _package_json(cwd: Path) -> list[TestCommand]:
             for lock, tool in (
                 ("pnpm-lock.yaml", "pnpm"),
                 ("yarn.lock", "yarn"),
+                ("bun.lock", "bun"),
                 ("bun.lockb", "bun"),
             )
             if (cwd / lock).exists()
@@ -188,7 +216,9 @@ def _package_json(cwd: Path) -> list[TestCommand]:
         if not isinstance(script, str) or "no test specified" in script:
             continue
         if name == "test":
-            out.insert(0, TestCommand(command=f"{runner} test", source="package.json"))
+            # `bun test` is Bun's own test runner, not the script.
+            command = "bun run test" if runner == "bun" else f"{runner} test"
+            out.insert(0, TestCommand(command=command, source="package.json"))
         elif name.startswith("test:") or name in ("check", "verify"):
             out.append(TestCommand(command=f"{runner} run {name}", source="package.json"))
     return out
@@ -223,11 +253,12 @@ def _from_repository(cwd: Path) -> list[TestCommand]:
     for target in ("test", "check"):
         if re.search(rf"^{target}:", makefile, re.MULTILINE):
             out.append(TestCommand(command=f"make {target}", source="Makefile"))
-    if (cwd / "Cargo.toml").exists():
-        out.append(TestCommand(command="cargo test", source="Cargo.toml"))
-    if (cwd / "go.mod").exists():
-        out.append(TestCommand(command="go test ./...", source="go.mod"))
-    return out
+    declared: dict[str, str] = {}
+    for patterns, command in DECLARED:
+        source = next((f.name for p in patterns for f in sorted(cwd.glob(p))), None)
+        if source and WRAPPED.get(command) not in declared:
+            declared[command] = source
+    return out + [TestCommand(command=c, source=s) for c, s in declared.items()]
 
 
 def _repo_cwd(run: Run, settings: Settings) -> Path | None:

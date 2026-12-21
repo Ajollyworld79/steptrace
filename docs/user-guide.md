@@ -94,13 +94,13 @@ A file whose content can no longer be known is marked unknown from that point on
 
 In the UI, each tested step turns green or red on the timeline while bisect runs.
 
-**Picking the test command.** **Test commands** / `steptrace tests <id>` suggests commands. The ones the agent ran itself come first, then the ones the repository declares in `package.json`, pytest, `Makefile`, Cargo or Go. The UI fills in the first suggestion. The command runs in a clone, from the session's folder:
+**Picking the test command.** **Test commands** / `steptrace tests <id>` suggests commands. The ones the agent ran itself come first, then the ones the repository declares: `package.json`, pytest, `Makefile`, or the build file of Cargo, Go, Maven, Gradle, .NET, Swift, RSpec, PHPUnit, Elixir, sbt or Deno. Any other command works too: bisect only looks at the exit code, so the language does not matter. The UI fills in the first suggestion. The command runs in a clone, from the session's folder:
 - **Exit code 0:** the state is good.
 - **Exit code 125:** the state is skipped, as with `git bisect`. A run that times out is skipped too.
 - **Any other exit code:** the state is bad.
 
 **Options:**
-- **`--setup "<command>"`:** runs before the test in every state, e.g. `uv sync` or `npm ci`.
+- **`--setup "<command>"`:** runs before the test in every state, e.g. `uv sync` or `npm ci`. Build output stays in the clone between states; if your build does not notice deleted source files, clean it here, e.g. `rm -rf out`.
 - **`--runs 3`:** runs the test three times per state, and the majority wins. Use it for flaky tests; flaky states are marked.
 - **`--timeout 600`:** seconds per run (default 300).
 - **`--linear`:** tests every state and reports every point where the test broke or was fixed, not just the first. Use it when a test breaks, gets fixed and breaks again.
@@ -109,7 +109,7 @@ In the UI, each tested step turns green or red on the timeline while bisect runs
 **Reading the result:**
 - **First bad step #N:** the test passes after the step before it, and fails after #N.
 - **No failure:** the test passes at the end, so there is nothing to find.
-- **Fails at start:** the test already fails at the base commit. Fix the command, or add a `--setup`, first.
+- **Fails at start:** the test already fails at the base commit. Fix the command, or add a `--setup`, first. If a tool or package is missing from the clone, a warning names it.
 - **Inconclusive:** too many states were skipped to decide.
 
 Read the warnings. Bisect tells you when:

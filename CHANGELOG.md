@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.2
+
+Upgrade if you bisect Python or `make` projects: earlier versions could give a wrong answer there.
+
+- Fixed: `steptrace bisect` could test old code and report that nothing was broken. Python's
+  bytecode cache and older versions of `make` miss a change made within the same second; bisect
+  now waits for the next second, which adds at most one second per tested state. Results
+  cached by earlier versions are not reused.
+- Fixed: with a test command from the project's own virtualenv, such as `.venv/bin/pytest`,
+  bisect could import the code from your real repository instead of the rebuilt one.
+- `steptrace tests` suggests commands for Maven, Gradle, .NET, Swift, RSpec, PHPUnit, Elixir,
+  sbt, Deno, Playwright and more.
+- When the test fails at the start because a tool or package is missing from the clone, bisect
+  says so and suggests a `--setup` command.
+- The warning that a test fails differently at the culprit than at the end now also works for
+  unittest, Node.js, Go, Cargo, Maven, Gradle, .NET, RSpec, PHPUnit and XCTest.
+- The PyPI page shows this changelog.
+
 ## 0.1.1
 
 - Runs on Python 3.13 and 3.15 as well as 3.14.

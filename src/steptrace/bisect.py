@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -21,6 +22,8 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from pydantic import BaseModel, Field
 from rich.console import Group, RenderableType
@@ -51,6 +54,8 @@ SKIP_EXIT = 125
 """Exit code meaning "cannot test this state", as in `git bisect run`."""
 OUTPUT_TAIL = 4000
 MARKER = "steptrace-bisect.json"
+CACHE_VERSION = 2
+"""Part of every cache key; raise it when earlier verdicts can no longer be trusted."""
 
 type Verdict = Literal["pass", "fail", "skip"]
 VERDICTS: tuple[Verdict, ...] = ("pass", "fail", "skip")
@@ -169,16 +174,89 @@ def build_states(recon: Reconstruction) -> list[State]:
 
 
 _FAILURE = re.compile(
-    r"^(?:FAILED|ERROR) (\S+)"  # pytest
+    r"^(?:FAILED|ERROR) ([^\s(]\S*)"  # pytest; not unittest's "FAILED (failures=1)"
+    r"|^(?:FAIL|ERROR): (\S+ \([\w.]+\))"  # unittest
     r"|^not ok \d+ - (.+)$"  # TAP: node --test, prove
-    "|^\\s*(?:FAIL|\u00d7|\u2717|\u2715) (.+)$",  # jest, vitest
+    "|^\\s*(?:FAIL|\u00d7|\u2717|\u2715|\u2716) (?!failing tests:)(.+)$"  # jest, vitest, node
+    r"|^\s*--- FAIL: (\S+)"  # go test
+    r"|^test (\S+)(?: - .+)? \.\.\. FAILED$"  # cargo test
+    r"|^\[ERROR\] {2,}([\w$.>]+)(?::\d+| \u00bb)"  # Maven
+    r"|^(\S.* > .+) FAILED$"  # Gradle
+    r"|^\s*Failed (\S.*?) \[[^\]]+\]$"  # dotnet test
+    r"|^rspec \S+ # (.+)$"  # RSpec
+    r"|^\d+\) (\S+::\S+)"  # PHPUnit
+    r"|^Test Case '(.+)' failed",  # XCTest
     re.MULTILINE,
 )
+_DURATION = re.compile(r"\s+\(?\d+(?:\.\d+)?\s?m?s\)?$")
 
 
 def failing_tests(output: str) -> set[str]:
     """Names of the failing tests a common runner printed; empty when none are recognised."""
-    return {next(g for g in m.groups() if g).strip() for m in _FAILURE.finditer(output)}
+    names = (next(g for g in m.groups() if g) for m in _FAILURE.finditer(output))
+    return {_DURATION.sub("", name.strip()) for name in names}
+
+
+_MISSING = re.compile(
+    r"^.*(?:command not found|: not found$|is not recognized as an internal"
+    r"|Cannot find (?:module|package) '(?!\.)|No module named|cannot load such file"
+    r"|autoload\.php).*$",
+    re.MULTILINE,
+)
+_INSTALL = (
+    ("pnpm-lock.yaml", "pnpm install --frozen-lockfile"),
+    ("yarn.lock", "yarn install"),
+    ("bun.lock", "bun install"),
+    ("bun.lockb", "bun install"),
+    ("package-lock.json", "npm ci"),
+    ("package.json", "npm install"),
+    ("composer.json", "composer install"),
+    ("Gemfile", "bundle install"),
+)
+
+
+def missing_dependency(output: str, folder: Path) -> str | None:
+    """Advice when a test failed because a tool or package is absent from the clone."""
+    found = _MISSING.search(output)
+    if found is None:
+        return None
+    install = next((command for name, command in _INSTALL if (folder / name).is_file()), None)
+    example = f", e.g. --setup '{install}'" if install else ""
+    return (
+        f"The test may not have run at all: {found.group(0).strip()[:200]!r}. Bisect uses a fresh"
+        f" clone without installed dependencies; install them with --setup{example}."
+    )
+
+
+def editable_sources(command: str, repo: Path, clone: Path) -> list[Path]:
+    """The clone's counterparts of source folders that a virtualenv in `command` links to.
+
+    A project installed in its own virtualenv in editable mode is imported from the real
+    repository, so without these on PYTHONPATH every state would test the same code.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return []
+    repo = repo.resolve()
+    sources: dict[Path, None] = {}
+    for venv in {Path(word).parent.parent for word in words if "/" in word}:
+        if not venv.is_absolute() or not (venv / "pyvenv.cfg").is_file():
+            continue
+        for site in (*venv.glob("lib/python*/site-packages"), venv / "Lib" / "site-packages"):
+            for link in sorted(site.glob("*.pth")):
+                for line in link.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.strip() and not line.startswith(("import ", "import\t")):
+                        sources[Path(line.strip())] = None
+            for record in sorted(site.glob("*.dist-info/direct_url.json")):
+                origin = json.loads(record.read_text(encoding="utf-8"))
+                if origin.get("dir_info", {}).get("editable"):
+                    project = Path(url2pathname(urlsplit(origin["url"]).path))
+                    sources[project / "src" if (project / "src").is_dir() else project] = None
+    inside_repo = [s.resolve() for s in sources if s.is_absolute()]
+    return list(
+        dict.fromkeys(clone / s.relative_to(repo) for s in inside_repo if s.is_relative_to(repo))
+    )
 
 
 def verdict_of(outcomes: list[Verdict]) -> tuple[Verdict, bool]:
@@ -201,6 +279,8 @@ class Workdir:
         self.clone = Repo(path)
         self.base_commit = recon.base_commit
         marker = path / ".git" / MARKER
+        self.used_at = time.time() if path.exists() else 0.0
+        """When a command last ran here; an earlier bisect may have just finished."""
         if path.exists() and not marker.is_file():
             raise OperationError(f"{path} exists and was not created by steptrace bisect.")
         if not path.exists():
@@ -219,9 +299,12 @@ class Workdir:
         Tracked files the session never touches are reset too, in case an earlier test
         run (a formatter, a code generator) changed them.
         """
+        self._wait_for_new_second()
         stray = [p for p in self.clone.modified_paths() if p not in state.files]
         if stray:
             self.clone.restore(self.base_commit, stray)
+            for path in stray:
+                self._stamp(self.path / path)
         for path, version in state.files.items():
             target = self.path / path
             if not inside(self.path, target):
@@ -240,7 +323,25 @@ class Workdir:
             elif not target.is_file() or target.read_bytes() != content:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(content)
+                self._stamp(target)
         self.current = state.signature()
+
+    def _wait_for_new_second(self) -> None:
+        """Lets files written now get a later whole second than anything built before.
+
+        Python's bytecode cache and older makes compare timestamps in whole seconds, so a
+        change within the same second would leave the previous state's build in use.
+        """
+        remaining = int(self.used_at) + 1 - time.time()
+        if remaining > 0:
+            time.sleep(remaining)
+
+    def _stamp(self, target: Path) -> None:
+        """Keeps that promise when the system clock was set back, or the file system's
+        clock runs a little behind."""
+        earliest = int(self.used_at) + 1
+        if self.used_at and target.is_file() and target.stat().st_mtime < earliest:
+            os.utime(target, (earliest, earliest))
 
 
 def _git_bash() -> str | None:
@@ -256,7 +357,9 @@ def _git_bash() -> str | None:
     return str(bash) if bash.is_file() else None
 
 
-def _shell(command: str, cwd: Path, timeout: int) -> tuple[int | None, str, float]:
+def _shell(
+    command: str, cwd: Path, timeout: int, env: dict[str, str] | None = None
+) -> tuple[int | None, str, float]:
     """Runs a shell command; on timeout kills it with all its children and returns None.
 
     Killing only the shell would leave children (a test server, `sleep`) holding the
@@ -271,6 +374,7 @@ def _shell(command: str, cwd: Path, timeout: int) -> tuple[int | None, str, floa
             [bash, "-c", command] if bash else command,
             shell=bash is None,
             cwd=cwd,
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
@@ -280,6 +384,7 @@ def _shell(command: str, cwd: Path, timeout: int) -> tuple[int | None, str, floa
             command,
             shell=True,
             cwd=cwd,
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             start_new_session=True,
@@ -352,10 +457,19 @@ class _Bisect:
             BlobStore(settings.home / "blobs"),
         )
         self.cwd = self._test_cwd()
+        self.env = self._environment()
         self.cache = _Cache(
             settings.home / "cache" / "bisect" / f"{run.agent}-{safe_name(run.session_id)}.json"
         )
         self.probes: dict[int, Probe] = {}
+
+    def _environment(self) -> dict[str, str] | None:
+        sources = editable_sources(self.args.test, Path(self.recon.repo), self.workdir.path)
+        if not sources:
+            return None
+        inherited = os.environ.get("PYTHONPATH")
+        paths = [str(s) for s in sources] + ([inherited] if inherited else [])
+        return {**os.environ, "PYTHONPATH": os.pathsep.join(paths)}
 
     def _test_cwd(self) -> Path:
         """Run where the agent ran: the session cwd's place inside the repository."""
@@ -377,7 +491,7 @@ class _Bisect:
         state = self.states[i]
         where = "base commit" if state.step is None else f"step #{state.step}"
         key = hashlib.sha256(
-            json.dumps([self.args.test, self.args.setup, state.signature()]).encode()
+            json.dumps([CACHE_VERSION, self.args.test, self.args.setup, state.signature()]).encode()
         ).hexdigest()
         cached = self.cache.get(key)
         if cached is not None and len(cached[0]) >= self.args.runs:
@@ -393,6 +507,7 @@ class _Bisect:
             )
             self.workdir.switch(state)
             probe = self._execute(i, state.step)
+            self.workdir.used_at = max(self.workdir.used_at, time.time())
             self.cache.put(key, {"outcomes": probe.outcomes, "output": probe.output})
         probe.inexact = sorted(state.inexact)
         self.progress(
@@ -407,7 +522,7 @@ class _Bisect:
         output = ""
         total = 0.0
         if self.args.setup:
-            code, output, seconds = _shell(self.args.setup, self.cwd, self.args.timeout)
+            code, output, seconds = _shell(self.args.setup, self.cwd, self.args.timeout, self.env)
             total += seconds
             if code != 0:
                 reason = "timed out" if code is None else f"exited {code}"
@@ -416,7 +531,7 @@ class _Bisect:
                     seconds=total, output=f"setup {reason}\n{output}",
                 )  # fmt: skip
         for _ in range(self.args.runs):
-            code, output, seconds = _shell(self.args.test, self.cwd, self.args.timeout)
+            code, output, seconds = _shell(self.args.test, self.cwd, self.args.timeout, self.env)
             total += seconds
             outcomes.append(
                 "skip" if code is None or code == SKIP_EXIT else "pass" if code == 0 else "fail"
@@ -561,6 +676,10 @@ class _Bisect:
 
     def _warnings(self, good: int | None, bad: int | None, result: str) -> list[str]:
         warnings = []
+        if result == "fails_at_start":
+            advice = missing_dependency(self.probes[0].output, self.cwd)
+            if advice:
+                warnings.append(advice)
         flaky = [p for p in self.probes.values() if p.flaky]
         if flaky:
             where = ", ".join("base" if p.step is None else f"#{p.step}" for p in flaky)

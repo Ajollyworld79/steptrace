@@ -51,6 +51,57 @@ def test_repository_declared_commands(tmp_path: Path) -> None:
     assert commands == ["pnpm test", "pnpm run test:e2e", "make check"]
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "mvn -q test",
+        "./mvnw verify",
+        "./gradlew :app:testDebugUnitTest",
+        "gradle clean test",
+        "dotnet test",
+        "bundle exec rspec",
+        "bundle exec rake test",
+        "vendor/bin/phpunit",
+        "php artisan test",
+        "composer test",
+        "swift test",
+        "deno test",
+        "npx playwright test",
+        "npx tsc --noEmit",
+        "cargo nextest run",
+        "mix test",
+        "python manage.py test",
+    ],
+)
+def test_runnable_knows_other_languages(command: str) -> None:
+    assert runnable(command) == command
+
+
+@pytest.mark.parametrize("command", ["mvn package -DskipTests", "gradle build", "swift build"])
+def test_runnable_ignores_builds_without_tests(command: str) -> None:
+    assert runnable(command) is None
+
+
+@pytest.mark.parametrize(
+    ("files", "commands"),
+    [
+        (["pom.xml"], ["mvn test"]),
+        (["pom.xml", "mvnw"], ["./mvnw test"]),
+        (["build.gradle.kts", "gradlew"], ["./gradlew test"]),
+        (["Shop.sln", "Shop.csproj"], ["dotnet test"]),
+        (["Package.swift"], ["swift test"]),
+        (["phpunit.xml.dist"], ["vendor/bin/phpunit"]),
+        (["Cargo.toml", "go.mod"], ["cargo test", "go test ./..."]),
+    ],
+)
+def test_build_files_imply_a_test_command(
+    tmp_path: Path, files: list[str], commands: list[str]
+) -> None:
+    for name in files:
+        (tmp_path / name).write_text("")
+    assert [c.command for c in _from_repository(tmp_path)] == commands
+
+
 def test_the_agents_own_commands_come_first(env: Path) -> None:
     _demo(DemoInput(), _noop)
     out = _tests(SuggestInput(run="demo"), _noop)

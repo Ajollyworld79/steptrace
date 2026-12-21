@@ -40,7 +40,7 @@ Every command works the same in the terminal and in the web UI.
 |---|---|
 | `ls`, `show`, `step` | Sessions, newest first; a session's timeline of messages, tool calls and file changes; one step in full with its diffs. |
 | `bisect <id> --test "<cmd>"` | The first step after which the test fails, with its diff, the user's request and the agent's reasoning. It warns when unlogged shell commands in between, or files it could not rebuild exactly, could be the real cause. `--runs`, `--setup`, `--timeout` and `--linear` cover flaky, slow and non-monotonic tests. |
-| `tests <id>` | Test commands to bisect with: the ones the agent ran most, then those the repository declares (`package.json`, pytest, `Makefile`, Cargo, Go). |
+| `tests <id>` | Test commands to bisect with: the ones the agent ran most, then those the repository declares (`package.json`, pytest, `Makefile`, Cargo, Go, Maven, Gradle, .NET and more). Any command works, in any language: bisect only looks at its exit code. |
 | `checkout <id> <step>` | The repository as it was right after a step, in a separate clone; `git diff` there shows what the agent changed. |
 | `verify <id>` | Rebuilds every file and checks it against everything the log can prove. Each step is ok, opaque (a shell command could have changed files unlogged), uncertain or mismatch, with the likely cause named. |
 | `doctor [--verify]` | How well each session is understood. The JSON has no titles, paths or content, so it can go in a bug report. |

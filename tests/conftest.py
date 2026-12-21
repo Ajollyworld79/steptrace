@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel, Field
 
+from steptrace.bisect import Workdir
 from steptrace.operations import Operation, OperationError, OperationRegistry, Progress
 
 
@@ -40,6 +41,14 @@ def _plain_git(monkeypatch: pytest.MonkeyPatch) -> None:
     tests behave the same on every platform. Tests that need a setting set it per repo."""
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+@pytest.fixture(autouse=True)
+def _no_bisect_wait(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bisect waits up to a second per state for build caches; only tests marked
+    `build_cache` use a cache that needs it."""
+    if request.node.get_closest_marker("build_cache") is None:
+        monkeypatch.setattr(Workdir, "_wait_for_new_second", lambda self: None)
 
 
 @pytest.fixture
