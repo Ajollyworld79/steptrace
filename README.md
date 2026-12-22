@@ -118,7 +118,7 @@ To hear about an agent's log format change the day it happens, run `uv run scrip
 
 ## Roadmap
 
-steptrace does one thing: it finds the step where a coding agent broke your code, from the logs that are already there. It is a tool to have around, for you or your agent to pick up when needed. So whatever is added must work after the damage is done, without setup beforehand, and stay on your machine, out of the agent's traffic.
+steptrace does one thing: it finds the step where a coding agent broke your code, from the logs that are already there. It is a tool to have around, for you or your agent to pick up when needed.
 
 - **Now: reliability.** Rebuild more real sessions exactly, and keep up when a core agent changes its log format.
 - **Next: there when needed.** Agents that reach for steptrace by themselves when they are stuck, and a shorter way from install to the first answer.

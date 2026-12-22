@@ -1,11 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - The skill now tells your agent to use steptrace whenever knowing which change broke something
   would help. It can also look for the bug in its own conversation. Save it again to update it.
-- Claude Code, Codex, GitHub Copilot in VS Code and Google Antigravity are now the core agents,
-  fixed first when their logs change. The others are best effort.
 
 ## 0.1.3
 
