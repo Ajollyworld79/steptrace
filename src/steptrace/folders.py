@@ -26,6 +26,7 @@ SUBFOLDERS: dict[Agent, tuple[str, ...]] = {
     "copilot": ("workspaceStorage", "User/workspaceStorage"),
     "copilot-cli": ("session-state",),
     "gemini": ("tmp", ".gemini/tmp"),
+    "antigravity": ("brain",),
 }
 """Where the logs are inside an agent's own folder, so adding `~/.claude-work` works too."""
 

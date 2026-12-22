@@ -1,7 +1,6 @@
 """Built-in operations, in the order the CLI and UI list them."""
 
 import platform
-from importlib.resources import files
 
 from pydantic import BaseModel
 from rich.text import Text
@@ -38,31 +37,8 @@ version_op = Operation(
 )
 
 
-class SkillInput(BaseModel):
-    pass
-
-
-class SkillOutput(BaseModel):
-    text: str
-    """The SKILL.md to save where the coding agent looks for skills."""
-
-
-def _skill(_: SkillInput, progress: Progress) -> SkillOutput:
-    return SkillOutput(text=files("steptrace").joinpath("SKILL.md").read_text(encoding="utf-8"))
-
-
-skill_op = Operation(
-    name="skill",
-    summary="Print a skill that teaches your coding agent to use steptrace.",
-    input_model=SkillInput,
-    output_model=SkillOutput,
-    run=_skill,
-    markdown=lambda out: out.text,
-)
-
-
 def all_operations() -> list[AnyOperation]:
-    from steptrace import bisect, demo, folders, run_ops, state_ops, test_commands
+    from steptrace import bisect, demo, folders, run_ops, skill, state_ops, test_commands
 
     return [
         *run_ops.OPERATIONS,
@@ -71,6 +47,6 @@ def all_operations() -> list[AnyOperation]:
         *test_commands.OPERATIONS,
         *demo.OPERATIONS,
         *folders.OPERATIONS,
-        erase(skill_op),
+        *skill.OPERATIONS,
         erase(version_op),
     ]

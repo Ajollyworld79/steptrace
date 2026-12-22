@@ -63,6 +63,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     cli_sessions = tmp_path / "copilot" / "session-state"
     monkeypatch.setenv("STEPTRACE_COPILOT_CLI_SESSIONS", str(cli_sessions))
     monkeypatch.setenv("STEPTRACE_GEMINI_SESSIONS", str(tmp_path / "gemini" / "tmp"))
+    monkeypatch.setenv("STEPTRACE_ANTIGRAVITY_SESSIONS", str(tmp_path / "antigravity" / "brain"))
     monkeypatch.setenv("STEPTRACE_REPO_SEARCH", str(tmp_path / "moved"))
     return tmp_path
 

@@ -1,6 +1,6 @@
 # steptrace user guide
 
-steptrace reads the session logs your coding agents already write: Claude Code, Codex, omp, Pi, GitHub Copilot (agent mode in VS Code, and Copilot CLI) and Gemini CLI. With them it can show you what an agent did step by step, rebuild your files as they were after any step, and find the step that broke a test. It runs on your machine only: no setup in the agent, no model calls, and your repositories are never touched. Rebuilds happen in separate clones under `~/.steptrace`.
+steptrace reads the session logs your coding agents already write: Claude Code, Codex, omp, Pi, GitHub Copilot (agent mode in VS Code, and Copilot CLI), Google Antigravity and Gemini CLI. With them it can show you what an agent did step by step, rebuild your files as they were after any step, and find the step that broke a test. It runs on your machine only: no setup in the agent, no model calls, and your repositories are never touched. Rebuilds happen in separate clones under `~/.steptrace`.
 
 Everything works in two places with the same names: the web UI (`steptrace ui`) and the terminal (`steptrace <command>`). This guide names both, e.g. **Timeline** / `steptrace show`. You can read it in the repository (`docs/user-guide.md`) or under **Guide** in the UI.
 
@@ -125,14 +125,15 @@ Results are cached per state and command, so running bisect again is quick. The 
 - **File an issue:** paste it.
 - **Have an agent fix it:** paste it into the agent's chat, or save it with `> report.md` and ask the agent to read that file and fix the bug. An agent that can run shell commands can also run the command itself.
 
-**Teach your agent to do it all.** `steptrace skill` (**Agent skill** in the UI) prints a skill: instructions your agent loads when you ask something like "what broke the tests?". It then picks the session, bisects and fixes the bug on its own. Save it once where your agent looks for skills. For Claude Code:
+**Teach your agent to do it all.** steptrace comes with a skill: instructions your agent loads when you ask something like "what broke the tests?". It then picks the session, bisects and fixes the bug on its own. Save it with the buttons under **Agent skill** in the UI, or:
 
 ```sh
-mkdir -p ~/.claude/skills/steptrace
-steptrace skill > ~/.claude/skills/steptrace/SKILL.md
+steptrace skill --save-for claude-code    # ~/.claude/skills
+steptrace skill --save-for other-agents   # ~/.agents/skills: Codex, Copilot, Antigravity, Gemini CLI, omp and Pi
+steptrace skill --check                   # is it saved, and is it this version?
 ```
 
-For agents that read skills from a repository's `.agents/skills` folder, save it as `.agents/skills/steptrace/SKILL.md` there.
+After you upgrade steptrace, save it again to update it. A skill file you have changed yourself is only overwritten with `--replace`. `steptrace skill` alone prints it, to put anywhere else, e.g. in a repository's `.agents/skills/steptrace/SKILL.md`.
 
 Recognised credentials are masked and your home folder is shown as `~`, but the report quotes your code, your messages and the agent's. Read it before you post it publicly.
 
@@ -152,6 +153,7 @@ steptrace finds a session's repository by its working folder. If you have moved 
 - **Pi** (experimental: tested on synthetic sessions only): omp's origin, with the same log format. Edits come with line-numbered diffs; there is no change ledger. Pi does not log its version.
 - **GitHub Copilot in VS Code**: the chat, plus VS Code's own record of every edit (`chatEditingSessions`): each file's content when a request first edited it, and every edit after that. So every change is rebuilt exactly and checked against VS Code's copy. A file that changed between two requests (you pressed Undo, edited it yourself or a formatter ran) shows as a step of its own, **Changed outside the chat**. Chats opened without a question are not listed.
 - **GitHub Copilot CLI** (experimental: tested on synthetic sessions only): `edit` logs the replaced and the new text, `create` the whole file, and `apply_patch` a patch; the rebuild applies them in order.
+- **Google Antigravity** (`~/.gemini/antigravity-cli/brain` for `agy`, `~/.gemini/antigravity/brain` for the app): edits log the exact old and new text, or the whole file when it is written new. The workspace comes from Antigravity's own list of conversations. Antigravity does not log its version.
 - **Gemini CLI** (experimental: tested on synthetic sessions only): edits log the whole file before and after. Gemini deletes sessions after 30 days by default, and does not log its version.
 
 If a session does not parse or rebuild as you expect, `steptrace doctor --json` describes it without titles, paths or content, so you can attach it to an issue.
@@ -168,6 +170,7 @@ If a session does not parse or rebuild as you expect, `steptrace doctor --json` 
 | Pi | `~/.pi/agent/sessions` | `PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR` |
 | Copilot in VS Code | `workspaceStorage` and `globalStorage/emptyWindowChatSessions` in VS Code's User folder (`~/Library/Application Support/Code/User` on macOS, `%APPDATA%\Code\User` on Windows, `~/.config/Code/User` on Linux), also for VS Code Insiders | `VSCODE_PORTABLE` |
 | Copilot CLI | `~/.copilot/session-state` | `COPILOT_HOME` |
+| Antigravity | `~/.gemini/antigravity-cli/brain`, `~/.gemini/antigravity/brain`, `~/.gemini/antigravity-ide/brain` | |
 | Gemini CLI | `~/.gemini/tmp` | `GEMINI_CLI_HOME` |
 
 After a move, the old default folder is still read when it exists, so older sessions stay listed. omp and Pi share their settings (omp started as a copy of Pi): when one of them is set, the folder goes to whichever of `omp` and `pi` is installed, and to omp when both are. Add Pi's folder on the page if it is missing. VS Code started with `--user-data-dir` keeps its chats in that folder's `User/workspaceStorage`; add it the same way.
@@ -225,7 +228,7 @@ Everything steptrace writes lives in `~/.steptrace`; set `STEPTRACE_HOME` to use
 | Checkout | `steptrace checkout` | The repository as it was right after a step, in a separate clone. |
 | Verify | `steptrace verify` | Rebuilds a session's files and checks them. |
 | Doctor | `steptrace doctor` | How well each session is understood. |
-| version | `steptrace version` | The installed version. |
+| At the foot of the menu | `steptrace version` | The installed version. |
 | Session folders | `steptrace folders` | Where sessions are read from; add or remove folders. |
 | Account | `steptrace password` | Sets the UI's password; log out in the UI. |
 | — | `steptrace ui` | Starts the web UI. |

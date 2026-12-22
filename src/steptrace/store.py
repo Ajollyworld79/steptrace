@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from steptrace.adapters.antigravity import AntigravityAdapter
 from steptrace.adapters.base import Adapter
 from steptrace.adapters.claude_code import ClaudeCodeAdapter
 from steptrace.adapters.codex import CodexAdapter
@@ -35,6 +36,7 @@ ADAPTERS: dict[Agent, Adapter] = {
     "copilot": CopilotAdapter(),
     "copilot-cli": CopilotCliAdapter(),
     "gemini": GeminiAdapter(),
+    "antigravity": AntigravityAdapter(),
 }
 """Order matters where agents share a folder setting: omp is checked before Pi."""
 
@@ -68,6 +70,7 @@ OVERRIDES: dict[Agent, str] = {
     "copilot": "STEPTRACE_COPILOT_SESSIONS",
     "copilot-cli": "STEPTRACE_COPILOT_CLI_SESSIONS",
     "gemini": "STEPTRACE_GEMINI_SESSIONS",
+    "antigravity": "STEPTRACE_ANTIGRAVITY_SESSIONS",
 }
 """Replace the folders steptrace finds for an agent (tests point these at empty folders)."""
 
@@ -141,6 +144,11 @@ def _detected(agent: Agent) -> list[Folder]:
         candidates.append((base / "session-state", "COPILOT_HOME" if copilot_home else "default"))
         if copilot_home is not None:
             candidates.append((home / ".copilot" / "session-state", "default"))
+    elif agent == "antigravity":
+        gemini = home / ".gemini"
+        candidates.append((gemini / "antigravity-cli" / "brain", "default"))
+        candidates.append((gemini / "antigravity" / "brain", "found"))  # the app
+        candidates.append((gemini / "antigravity-ide" / "brain", "found"))
     else:
         gemini_home = _env_path("GEMINI_CLI_HOME")
         base = gemini_home or home

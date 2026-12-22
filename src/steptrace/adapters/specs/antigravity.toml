@@ -1,0 +1,66 @@
+# Google Antigravity transcripts (the `agy` CLI, the app and the IDE):
+# ~/.gemini/antigravity*/brain/<conversation id>/.system_generated/logs/transcript_full.jsonl
+# Observed in real sessions of agy 1.1.10 and the app, 2026-06 to 2026-12. Antigravity does not
+# record its version, so there is no version check; drift in types and fields is reported.
+# Edit this file, not the adapter, when fields move.
+
+[tested]
+min = "0"
+max = "0"
+unversioned = true
+
+[entry_types]
+known = [
+  "USER_INPUT", "PLANNER_RESPONSE",
+  # What a tool returned; newer versions write GENERIC for every tool.
+  "GENERIC", "RUN_COMMAND", "VIEW_FILE", "LIST_DIRECTORY", "GREP_SEARCH", "SEARCH_WEB",
+  # Bookkeeping.
+  "CONVERSATION_HISTORY", "CHECKPOINT", "ERROR_MESSAGE", "SYSTEM_MESSAGE",
+]
+
+[known_fields]
+USER_INPUT = ["step_index", "source", "type", "status", "created_at", "content"]
+PLANNER_RESPONSE = [
+  "step_index", "source", "type", "status", "created_at", "content", "thinking", "tool_calls",
+  "model", "input_tokens", "cache_read_tokens", "output_tokens",
+]
+GENERIC = [
+  "step_index", "source", "type", "status", "created_at", "content", "exit_code", "error",
+]
+
+# Field paths with fallbacks, tried in order.
+[paths]
+type = ["type"]
+source = ["source"]
+status = ["status"]
+timestamp = ["created_at"]
+content = ["content"]
+thinking = ["thinking"]
+tool_calls = ["tool_calls"]
+exit_code = ["exit_code"]
+error = ["error"]
+# Inside a tool call. The second names are those of versions before `edit_file`.
+tool_name = ["name"]
+tool_args = ["args"]
+command_cwd = ["Cwd"]
+file_path = ["Path", "TargetFile"]
+file_content = ["Content", "CodeContent"]
+edits = ["Edits", "ReplacementChunks"]
+# Inside an edit (or the arguments of a call with a single edit).
+edit_old = ["Target", "TargetContent"]
+edit_new = ["Replacement", "ReplacementContent"]
+edit_all = ["AllowMultiple"]
+
+# Side-effect class per tool; a trailing * matches a prefix.
+[tools]
+files = [
+  "edit_file", "write_file", "write_to_file", "replace_file_content",
+  "multi_replace_file_content",
+]
+opaque = ["run_command", "send_command_input"]
+none = [
+  "read_file", "view_file", "list_dir", "find_by_name", "grep_search", "search_web",
+  "read_url_content", "update_steps", "manage_task", "command_status", "generate_image",
+  "view_content_chunk", "list_resources", "read_resource",
+]
+unknown = ["manage_subagents", "browser_*", "mcp_*"]

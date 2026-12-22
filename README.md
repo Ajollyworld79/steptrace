@@ -60,6 +60,7 @@ steptrace finds each agent's logs by itself on macOS, Linux and Windows, also wh
 | GitHub Copilot, agent mode in VS Code | VS Code's own record of every edit and of each file before a request changed it, so every change is exact and checked | Tested on real sessions |
 | [Pi](https://github.com/badlogic/pi-mono) | Line-numbered diffs (omp's format) | Experimental: tested on synthetic sessions only |
 | GitHub Copilot CLI | Replaced and new text per edit, whole files, and patches | Experimental: tested on synthetic sessions only |
+| Google Antigravity (`agy`, the app and the IDE) | The exact text of each edit | Tested on real sessions |
 | Gemini CLI | The whole file before and after each edit | Experimental: tested on synthetic sessions only |
 
 The [user guide](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md#agent-notes) says more about each. Logs change when agents update; adapters are driven by declarative specs (`src/steptrace/adapters/specs/*.toml`) and report unknown entry types and fields instead of failing. Reports of sessions that do not parse or rebuild are very welcome; `steptrace doctor --json` output is safe to share.

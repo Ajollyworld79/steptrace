@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import type { JsonObject } from "./api/client";
 import type { components } from "./api/schema";
 import { BisectView } from "./components/BisectView";
-import { CopyableText } from "./components/CopyableText";
 import { DemoView } from "./components/DemoView";
 import { FoldersView } from "./components/FoldersView";
 import { RunList } from "./components/RunList";
@@ -16,14 +15,6 @@ type Schemas = components["schemas"];
 
 /** Custom result views per operation; anything else falls back to a field table. */
 const renderers: Record<string, (out: JsonObject) => ReactNode> = {
-  version: (out) => {
-    const v = out as unknown as Schemas["VersionOutput"];
-    return (
-      <p className="card result-line">
-        {v.name} {v.version} (Python {v.python})
-      </p>
-    );
-  },
   ls: (out) => <RunList output={out as unknown as Schemas["LsOutput"]} />,
   show: (out) => <Timeline run={out as unknown as Schemas["Run"]} />,
   step: (out) => (
@@ -38,15 +29,6 @@ const renderers: Record<string, (out: JsonObject) => ReactNode> = {
   bisect: (out) => <BisectView out={out as unknown as Schemas["BisectOutput"]} />,
   demo: (out) => <DemoView out={out as unknown as Schemas["DemoOutput"]} />,
   folders: (out) => <FoldersView out={out as unknown as Schemas["FoldersOutput"]} />,
-  skill: (out) => (
-    <div className="card">
-      <p>
-        Save this as <code>steptrace/SKILL.md</code> in your agent's skills folder, e.g.{" "}
-        <code>~/.claude/skills</code> for Claude Code.
-      </p>
-      <CopyableText text={(out as unknown as Schemas["SkillOutput"]).text} />
-    </div>
-  ),
 };
 
 export function Result({ operation, output }: { operation: string; output: JsonObject }) {

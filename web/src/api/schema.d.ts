@@ -240,7 +240,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Print a skill that teaches your coding agent to use steptrace. */
+        /** A skill that teaches your coding agent to use steptrace on its own. */
         post: operations["skill"];
         delete?: never;
         options?: never;
@@ -341,7 +341,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        Agent: "claude-code" | "codex" | "omp" | "pi" | "copilot" | "copilot-cli" | "gemini";
+        Agent: "claude-code" | "codex" | "omp" | "pi" | "copilot" | "copilot-cli" | "gemini" | "antigravity";
         /** AuthStatus */
         AuthStatus: {
             /** Logged In */
@@ -893,12 +893,44 @@ export interface components {
         /** @enum {string} */
         SideEffects: "none" | "files" | "opaque" | "unknown";
         /** SkillInput */
-        SkillInput: Record<string, never>;
+        SkillInput: {
+            /**
+             * Check
+             * @description Show where the skill is saved and if it is up to date.
+             * @default false
+             */
+            check: boolean;
+            /**
+             * Replace
+             * @description With --save-for: overwrite a skill file you have changed.
+             * @default false
+             */
+            replace: boolean;
+            /** @description Save the skill where these agents look for it. */
+            save_for?: components["schemas"]["SkillTarget"] | null;
+        };
         /** SkillOutput */
         SkillOutput: {
+            /** Message */
+            message?: string | null;
+            /** Places */
+            places: components["schemas"]["SkillPlace"][];
             /** Text */
             text: string;
         };
+        /** SkillPlace */
+        SkillPlace: {
+            /** Agents */
+            agents: string;
+            /** Path */
+            path: string;
+            status: components["schemas"]["SkillStatus"];
+            target: components["schemas"]["SkillTarget"];
+        };
+        /** @enum {string} */
+        SkillStatus: "missing" | "current" | "old" | "edited";
+        /** @enum {string} */
+        SkillTarget: "claude-code" | "other-agents";
         /**
          * SourceRef
          * @description Where a step's raw entry lives in the agent's log, for lazy full-detail reads.

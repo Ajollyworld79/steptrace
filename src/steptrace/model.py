@@ -5,9 +5,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-type Agent = Literal["claude-code", "codex", "omp", "pi", "copilot", "copilot-cli", "gemini"]
+type Agent = Literal[
+    "claude-code", "codex", "omp", "pi", "copilot", "copilot-cli", "gemini", "antigravity"
+]
 """copilot: GitHub Copilot's agent mode in VS Code; copilot-cli: GitHub Copilot CLI;
-gemini: Gemini CLI."""
+gemini: Gemini CLI; antigravity: Google Antigravity (the `agy` CLI, the app and the IDE)."""
 type StepKind = Literal["user", "assistant", "reasoning", "tool", "file_change", "event"]
 type SideEffects = Literal["none", "files", "opaque", "unknown"]
 """What a step may have changed on disk.

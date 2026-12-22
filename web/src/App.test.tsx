@@ -142,7 +142,7 @@ describe("App", () => {
     expect(sent).toEqual([{ user: "ann", password: "correct horse" }]);
   });
 
-  it("runs the version operation and renders its custom view", async () => {
+  it("shows the version at the foot of the sidebar, not as a page", async () => {
     const fetchMock = mockApi({
       "/api/ops/version": {
         status: 200,
@@ -151,9 +151,8 @@ describe("App", () => {
     });
     render(<App token="tok" />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Run" }));
-
-    expect(await screen.findByText("steptrace 0.1.0 (Python 3.14.11)")).toBeInTheDocument();
+    expect(await screen.findByText("steptrace 0.1.0")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "version" })).not.toBeInTheDocument();
     const [, init] = fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit];
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok");
   });
@@ -180,11 +179,12 @@ describe("App", () => {
 
   it("shows server errors", async () => {
     mockApi({
-      "/api/ops/version": { status: 400, body: { detail: "something broke" } },
+      "/api/ops/echo": { status: 400, body: { detail: "something broke" } },
     });
     render(<App token="tok" />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Run" }));
+    await userEvent.type(await screen.findByLabelText(/text/i), "hi");
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("something broke");
   });

@@ -9,7 +9,8 @@
           "pi",
           "copilot",
           "copilot-cli",
-          "gemini"
+          "gemini",
+          "antigravity"
         ],
         "type": "string"
       },
@@ -1476,22 +1477,107 @@
         "type": "string"
       },
       "SkillInput": {
-        "properties": {},
+        "properties": {
+          "check": {
+            "default": false,
+            "description": "Show where the skill is saved and if it is up to date.",
+            "title": "Check",
+            "type": "boolean"
+          },
+          "replace": {
+            "default": false,
+            "description": "With --save-for: overwrite a skill file you have changed.",
+            "title": "Replace",
+            "type": "boolean"
+          },
+          "save_for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Save the skill where these agents look for it."
+          }
+        },
         "title": "SkillInput",
         "type": "object"
       },
       "SkillOutput": {
         "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/SkillPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
           "text": {
             "title": "Text",
             "type": "string"
           }
         },
         "required": [
-          "text"
+          "text",
+          "places"
         ],
         "title": "SkillOutput",
         "type": "object"
+      },
+      "SkillPlace": {
+        "properties": {
+          "agents": {
+            "title": "Agents",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SkillStatus"
+          },
+          "target": {
+            "$ref": "#/components/schemas/SkillTarget"
+          }
+        },
+        "required": [
+          "target",
+          "agents",
+          "path",
+          "status"
+        ],
+        "title": "SkillPlace",
+        "type": "object"
+      },
+      "SkillStatus": {
+        "enum": [
+          "missing",
+          "current",
+          "old",
+          "edited"
+        ],
+        "type": "string"
+      },
+      "SkillTarget": {
+        "enum": [
+          "claude-code",
+          "other-agents"
+        ],
+        "type": "string"
       },
       "SourceRef": {
         "description": "Where a step's raw entry lives in the agent's log, for lazy full-detail reads.",
@@ -2583,7 +2669,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Print a skill that teaches your coding agent to use steptrace."
+        "summary": "A skill that teaches your coding agent to use steptrace on its own."
       }
     },
     "/api/ops/step": {

@@ -8,6 +8,7 @@ import type { components } from "./api/schema";
 import { App } from "./App";
 import { fieldsFromSchema } from "./components/OperationForm";
 import { CommandPicker } from "./components/Pickers";
+import { SkillView } from "./components/SkillView";
 import { OpsContext, type OpsContextValue } from "./context";
 
 type Schemas = components["schemas"];
@@ -305,6 +306,36 @@ describe("session views", () => {
     expect(JSON.parse(init.body as string)).toEqual({ run: runId, test: "uv run pytest -x" });
     const asked = fetchMock.mock.calls.filter(([p]) => p === "/api/ops/tests").map(([, i]) => JSON.parse(i!.body as string));
     expect(asked.at(-1)).toEqual({ run: runId });
+  });
+
+  it("shows the skill at once and saves it, asking before it overwrites changes", async () => {
+    const place = (target: string, agents: string, status: string) => ({ target, agents, status, path: `/h/${target}` });
+    const output = (first: string) => ({
+      text: "# steptrace skill",
+      places: [place("claude-code", "Claude Code", first), place("other-agents", "Codex", "edited")],
+      message: null,
+    });
+    const run = vi.fn(async (_: string, input: JsonObject) =>
+      output(input.save_for === "claude-code" ? "current" : "old"),
+    );
+    const ops = { run, has: () => true } as unknown as OpsContextValue;
+    render(
+      <OpsContext.Provider value={ops}>
+        <SkillView />
+      </OpsContext.Provider>,
+    );
+    expect(await screen.findByText("# steptrace skill")).toBeInTheDocument();
+    expect(screen.getByText("Older version")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Update for Claude Code" }));
+    expect(run).toHaveBeenLastCalledWith("skill", { save_for: "claude-code", replace: false });
+    expect(await screen.findByText("Up to date")).toBeInTheDocument();
+
+    const replace = screen.getByRole("button", { name: "Replace for Codex" });
+    await userEvent.click(replace);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(replace).toHaveTextContent("Overwrite my changes");
+    await userEvent.click(replace);
+    expect(run).toHaveBeenLastCalledWith("skill", { save_for: "other-agents", replace: true });
   });
 
   it("ignores a result that arrives after its page was left", async () => {

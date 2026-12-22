@@ -178,6 +178,15 @@ code.wrap {
   color: var(--faint);
 }
 
+.skill > .data-table {
+  margin: 0.8rem 0;
+}
+
+.sidebar-version {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
 .content {
   display: flex;
   flex-direction: column;
@@ -683,6 +692,7 @@ select {
   background: rgb(143 184 255 / 0.08);
 }
 
+.agent-antigravity,
 .agent-gemini {
   color: #f5d47a;
   border-color: rgb(245 212 122 / 0.4);
@@ -705,6 +715,7 @@ select {
   background: var(--bad-soft);
 }
 
+.tag-warn,
 .verdict-skip,
 .fid-uncertain,
 .fid-opaque,

@@ -15,6 +15,7 @@ import { AccountView, LoginView } from "./components/AuthViews";
 import { GuideView } from "./components/GuideView";
 import { OperationForm } from "./components/OperationForm";
 import { OpsContext, type OpsContextValue } from "./context";
+import { SkillView } from "./components/SkillView";
 import { Result } from "./results";
 
 type LsOutput = components["schemas"]["LsOutput"];
@@ -86,6 +87,7 @@ export function App({ token }: { token: string | null }) {
   // Only the latest call may show its result: one that finishes after the user has left the
   // page belongs to another operation, whose view cannot render it.
   const latestCall = useRef(0);
+  const [version, setVersion] = useState<string | null>(null);
   const [sessionsVersion, setSessionsVersion] = useState(0);
   const [login, setLogin] = useState<AuthStatus | null>(null);
   const [loginVersion, setLoginVersion] = useState(0);
@@ -94,7 +96,12 @@ export function App({ token }: { token: string | null }) {
     listOperations(token)
       .then((list) => {
         setOps(list);
-        const first = list[0];
+        const first = list.find((o) => o.name !== "version");
+        if (list.some((o) => o.name === "version")) {
+          runOperation(token, "version", {})
+            .then((out) => setVersion(String(out.version)))
+            .catch(() => undefined); // only a line in the sidebar
+        }
         // The landing page runs straight away when it needs no input (the session list).
         setPage(
           (current) =>
@@ -147,7 +154,8 @@ export function App({ token }: { token: string | null }) {
   if (!ops) return <main className="notice">Loading…</main>;
 
   const op = ops.find((o) => o.name === page?.operation);
-  const listed = new Set(SECTIONS.flatMap((s) => Object.keys(s.items)));
+  // The version is at the foot of the sidebar instead of on a page of its own.
+  const listed = new Set(["version", ...SECTIONS.flatMap((s) => Object.keys(s.items))]);
   const sections = SECTIONS.map((s) => ({
     title: s.title,
     items: [
@@ -217,7 +225,10 @@ export function App({ token }: { token: string | null }) {
               </ul>
             </div>
           ))}
-          <p className="sidebar-foot">Your repositories are never touched</p>
+          <p className="sidebar-foot">
+            {version && <span className="sidebar-version">steptrace {version}</span>}
+            Your repositories are never touched
+          </p>
         </nav>
         {local && page && (
           <main className="content">
@@ -246,14 +257,18 @@ export function App({ token }: { token: string | null }) {
                 steptrace {op.name}
               </code>
             </header>
-            <OperationForm
-              key={page.key}
-              schema={op.input_schema}
-              busy={run.status === "running"}
-              onSubmit={execute}
-              initial={page.initial}
-              autoRun={page.autoRun}
-            />
+            {op.name === "skill" ? (
+              <SkillView />
+            ) : (
+              <OperationForm
+                key={page.key}
+                schema={op.input_schema}
+                busy={run.status === "running"}
+                onSubmit={execute}
+                initial={page.initial}
+                autoRun={page.autoRun}
+              />
+            )}
             <section aria-live="polite" className="result">
               {run.status === "running" && (
                 <div className="card progress-card">
