@@ -1,11 +1,15 @@
 ---
 name: steptrace
-description: Find the step of an earlier coding agent session that broke a test or introduced a bug, and fix it; see what an earlier session did; or get files back as they were at any step of it. Use for "what broke the tests?", "it worked before the last session", "which change caused this?", "what did the agent do to this file?", "get back the version from before".
+description: Find the step of an earlier coding agent session that broke a test or introduced a bug, and fix it; see what an earlier session did; or get files back as they were at any step of it. Use when your own attempts to fix a bug keep failing, and for "what broke the tests?", "it worked before the last session", "which change caused this?", "what did the agent do to this file?", "get back the version from before".
 ---
 
 # steptrace
 
 `steptrace` reads the session logs coding agents leave on this machine and rebuilds the repository as it was after each step. It works in its own clones under `~/.steptrace` and never changes the repository.
+
+## When to use it
+
+If the error message shows the cause, just fix it. Use steptrace when it does not: two attempts at a fix have failed, the work that broke it was long, or nobody knows when it broke.
 
 ## Pick the session first
 
@@ -13,7 +17,7 @@ description: Find the step of an earlier coding agent session that broke a test 
 steptrace ls --project "$PWD" --limit 10
 ```
 
-Newest first; the id is in the first column. **The first one is often this very conversation: skip it.** For the same reason, never rely on the default session `latest`. Choose the session that did the work, by title and time.
+Newest first; the id is in the first column. Choose the session that did the work, by title and time. **The first one is often this very conversation:** choose it only if the bug was made here, otherwise skip it. For the same reason, never rely on the default session `latest`.
 
 ## Find and fix what broke
 

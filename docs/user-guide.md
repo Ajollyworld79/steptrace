@@ -143,6 +143,8 @@ steptrace finds a session's repository by its working folder. If you have moved 
 
 ## Agent notes
 
+Claude Code, Codex, GitHub Copilot in VS Code and Google Antigravity are the core agents: problems with them are fixed first. The others are best effort and may lag behind when their logs change.
+
 - **Claude Code** (`~/.claude/projects`): edits come with patches and often the file before them. Claude Code's own file backups serve as extra checks.
 - **Codex** (`~/.codex/sessions`): patches per file change, and the session records its base commit. Guardian and subagent threads are listed as sessions of their own.
 - **omp** (`~/.omp/agent/sessions`):

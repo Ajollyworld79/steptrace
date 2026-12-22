@@ -2,7 +2,9 @@
 
 **Find the step that broke it.** `git bisect` for your coding agent's sessions.
 
-A coding agent works through 100–200 steps, reports "tests pass", and something is broken. steptrace reads the session log the agent already wrote, rebuilds your repository as it was after any step (in a separate clone; your repository is never touched), and finds the first step after which your test fails. It needs no setup in the agent and makes no model calls; everything runs on your machine.
+A coding agent works through 100–200 steps, reports "tests pass", and something is broken. steptrace reads the session log the agent already wrote, rebuilds your repository as it was after any step (in a separate clone; your repository is never touched), and finds the first step after which your test fails. It needs no setup in the agent and makes no model calls; everything runs on your machine, so you can install it after things broke.
+
+**When to use it:** for a simple failure, give the error back to your agent first. Reach for steptrace when that does not work: the agent goes in circles, the session was long, or something broke without anyone noticing when. With the [skill](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md#finding-the-step-that-broke-a-test) saved, your agent can reach for it by itself.
 
 ## Try it in 30 seconds
 
@@ -52,15 +54,22 @@ Every command works the same in the terminal and in the web UI.
 
 steptrace finds each agent's logs by itself on macOS, Linux and Windows, also when moved with the agent's own setting (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `COPILOT_HOME`, `GEMINI_CLI_HOME`).
 
+**Core agents** are tested on real sessions, and problems with them are fixed first:
+
 | Agent | What the log gives the rebuild | Status |
 |---|---|---|
 | Claude Code | Patches, often the file before them, and Claude Code's own file backups as extra checks | Tested on real sessions |
 | Codex | Patches per file change and the base commit | Tested on real sessions |
-| [omp](https://github.com/can1357/oh-my-pi) | Line-numbered diffs, subagents merged into the timeline, and a change ledger that fingerprints every change, rebuilds shell commands' changes and marks the agent's commits | Tested on real sessions |
 | GitHub Copilot, agent mode in VS Code | VS Code's own record of every edit and of each file before a request changed it, so every change is exact and checked | Tested on real sessions |
+| Google Antigravity (`agy`, the app and the IDE) | The exact text of each edit | Tested on real sessions of `agy` and the app; the IDE is untested |
+
+**Best effort:** these work today, but may lag behind when their logs change. Fixes are welcome.
+
+| Agent | What the log gives the rebuild | Status |
+|---|---|---|
+| [omp](https://github.com/can1357/oh-my-pi) | Line-numbered diffs, subagents merged into the timeline, and a change ledger that fingerprints every change, rebuilds shell commands' changes and marks the agent's commits | Tested on real sessions |
 | [Pi](https://github.com/badlogic/pi-mono) | Line-numbered diffs (omp's format) | Experimental: tested on synthetic sessions only |
 | GitHub Copilot CLI | Replaced and new text per edit, whole files, and patches | Experimental: tested on synthetic sessions only |
-| Google Antigravity (`agy`, the app and the IDE) | The exact text of each edit | Tested on real sessions of `agy` and the app; the IDE is untested |
 | Gemini CLI | The whole file before and after each edit | Experimental: tested on synthetic sessions only |
 
 The [user guide](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md#agent-notes) says more about each. Logs change when agents update; adapters are driven by declarative specs (`src/steptrace/adapters/specs/*.toml`) and report unknown entry types and fields instead of failing. Reports of sessions that do not parse or rebuild are very welcome; `steptrace doctor --json` output is safe to share.
@@ -109,16 +118,11 @@ To hear about an agent's log format change the day it happens, run `uv run scrip
 
 ## Roadmap
 
-Built so far is level 0 below: reading the logs agents already write. The rest is the plan, not built yet; each level asks more of the user and unlocks more.
+steptrace does one thing: it finds the step where a coding agent broke your code, from the logs that are already there. It is a tool to have around, for you or your agent to pick up when needed. So whatever is added must work after the damage is done, without setup beforehand, and stay on your machine, out of the agent's traffic.
 
-| Level | User effort | Would unlock |
-|---|---|---|
-| 0 (built) | None: reads existing session logs and git history | Timelines, verify, checkout, bisect, and a skill that lets your agent use them |
-| 1 | One env var pointing the agent's API at a local proxy | Exact replay of model responses, and re-running from step N with another model or prompt |
-| 2 | Wrapping MCP servers in config | Recording tool I/O, basic fault injection |
-| 3 | An SDK wrapper around custom tools | The same for in-house agents |
-| 4 | Pointing the agent at fake services and writing invariants | Crash-testing: injected faults, checked invariants, failures shrunk to a replayable seed |
-| 5 | A host daemon | Attributing any file or process change to the step that caused it, and undoing just that step |
+- **Now: reliability.** Rebuild more real sessions exactly, and keep up when a core agent changes its log format.
+- **Next: there when needed.** Agents that reach for steptrace by themselves when they are stuck, and a shorter way from install to the first answer.
+- **Maybe, if people ask for it:** bisecting across several sessions, and an easier way to continue from the last good step.
 
 ## License
 

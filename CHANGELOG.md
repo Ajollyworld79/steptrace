@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The skill now tells your agent when to use steptrace: after two failed attempts at a fix, not
+  for errors that explain themselves. It can also look for the bug in its own conversation. Save
+  it again to update it.
+- Claude Code, Codex, GitHub Copilot in VS Code and Google Antigravity are now the core agents,
+  fixed first when their logs change. The others are best effort.
+
 ## 0.1.3
 
 - `steptrace bisect --markdown` prints a report to paste into an issue or give to the agent that
