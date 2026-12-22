@@ -60,7 +60,7 @@ steptrace finds each agent's logs by itself on macOS, Linux and Windows, also wh
 | GitHub Copilot, agent mode in VS Code | VS Code's own record of every edit and of each file before a request changed it, so every change is exact and checked | Tested on real sessions |
 | [Pi](https://github.com/badlogic/pi-mono) | Line-numbered diffs (omp's format) | Experimental: tested on synthetic sessions only |
 | GitHub Copilot CLI | Replaced and new text per edit, whole files, and patches | Experimental: tested on synthetic sessions only |
-| Google Antigravity (`agy`, the app and the IDE) | The exact text of each edit | Tested on real sessions |
+| Google Antigravity (`agy`, the app and the IDE) | The exact text of each edit | Tested on real sessions of `agy` and the app; the IDE is untested |
 | Gemini CLI | The whole file before and after each edit | Experimental: tested on synthetic sessions only |
 
 The [user guide](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md#agent-notes) says more about each. Logs change when agents update; adapters are driven by declarative specs (`src/steptrace/adapters/specs/*.toml`) and report unknown entry types and fields instead of failing. Reports of sessions that do not parse or rebuild are very welcome; `steptrace doctor --json` output is safe to share.
@@ -113,7 +113,7 @@ Built so far is level 0 below: reading the logs agents already write. The rest i
 
 | Level | User effort | Would unlock |
 |---|---|---|
-| 0 (built) | None: reads existing session logs and git history | Timelines, verify, checkout, bisect for coding agents |
+| 0 (built) | None: reads existing session logs and git history | Timelines, verify, checkout, bisect, and a skill that lets your agent use them |
 | 1 | One env var pointing the agent's API at a local proxy | Exact replay of model responses, and re-running from step N with another model or prompt |
 | 2 | Wrapping MCP servers in config | Recording tool I/O, basic fault injection |
 | 3 | An SDK wrapper around custom tools | The same for in-house agents |

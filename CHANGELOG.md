@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
 - `steptrace bisect --markdown` prints a report to paste into an issue or give to the agent that
   has to fix the bug. The web UI has the same report with a copy button.
