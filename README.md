@@ -4,7 +4,7 @@
 
 A coding agent works through 100–200 steps, reports "tests pass", and something is broken. steptrace reads the session log the agent already wrote, rebuilds your repository as it was after any step (in a separate clone; your repository is never touched), and finds the first step after which your test fails. It needs no setup in the agent and makes no model calls; everything runs on your machine, so you can install it after things broke.
 
-**When to use it:** for a simple failure, give the error back to your agent first. Reach for steptrace when that does not work: the agent goes in circles, the session was long, or something broke without anyone noticing when. With the [skill](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md#finding-the-step-that-broke-a-test) saved, your agent can reach for it by itself.
+**When to use it:** whenever something used to work and the cause is not obvious: the session was long, the agent goes in circles, or something broke without anyone noticing when. If the error already shows the cause, you do not need it. With the [skill](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md#finding-the-step-that-broke-a-test) saved, your agent can reach for it by itself.
 
 ## Try it in 30 seconds
 

@@ -1,6 +1,6 @@
 ---
 name: steptrace
-description: Find the step of an earlier coding agent session that broke a test or introduced a bug, and fix it; see what an earlier session did; or get files back as they were at any step of it. Use when your own attempts to fix a bug keep failing, and for "what broke the tests?", "it worked before the last session", "which change caused this?", "what did the agent do to this file?", "get back the version from before".
+description: Find the step of an earlier coding agent session that broke a test or introduced a bug, and fix it; see what an earlier session did; or get files back as they were at any step of it. Use whenever knowing which change broke something would help you, and for "what broke the tests?", "it worked before the last session", "which change caused this?", "what did the agent do to this file?", "get back the version from before".
 ---
 
 # steptrace
@@ -9,7 +9,7 @@ description: Find the step of an earlier coding agent session that broke a test 
 
 ## When to use it
 
-If the error message shows the cause, just fix it. Use steptrace when it does not: two attempts at a fix have failed, the work that broke it was long, or nobody knows when it broke.
+Whenever it helps; you need not try anything else first. It is most useful when something used to work and the cause is not obvious, when a fix did not hold, or when the user asks what happened. If you can already see the cause, you do not need it.
 
 ## Pick the session first
 
