@@ -174,7 +174,7 @@ export function Timeline({ run }: { run: Run }) {
           {run.git_commit && <code className="meta">{run.git_commit.slice(0, 10)}</code>}
           {run.cwd && (
             <code className="meta meta-path" title={shownPath(run.cwd)}>
-              {shownPath(run.cwd)}
+              <bdi dir="ltr">{shownPath(run.cwd)}</bdi>
             </code>
           )}
           <code className="meta selectable" title="Session id">

@@ -942,6 +942,7 @@ select {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  /* Cuts a long path at the start; the <bdi> inside keeps the path itself left to right. */
   direction: rtl;
   text-align: left;
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the web UI showed a session's folder with its first characters at the end, e.g.
+  `steptrace/demo/invoice-tool./~`.
+
 ## 0.1.4
 
 - The skill now tells your agent to use steptrace whenever knowing which change broke something
