@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
 
 - Fixed: the web UI showed a session's folder with its first characters at the end, e.g.
   `steptrace/demo/invoice-tool./~`.
+- The README and the guide say how to stop the web UI: Ctrl+C in its terminal.
 
 ## 0.1.4
 

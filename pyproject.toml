@@ -1,6 +1,6 @@
 [project]
 name = "agent-steptrace"
-version = "0.1.4"
+version = "0.1.5"
 description = "Find the step that broke it: bisect, verify and rebuild your coding agent's sessions (Claude Code, Codex, Copilot, Antigravity and more)."
 dynamic = ["readme"]
 requires-python = ">=3.13"
