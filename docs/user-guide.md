@@ -25,7 +25,7 @@ Then try it on your own work: **All sessions** / `steptrace ls`.
 
 ## The web UI and logging in
 
-`steptrace ui` serves the UI at http://127.0.0.1:8770 (or a free port if that one is taken). Because the UI can run shell commands (bisect runs your test command), it only answers browsers that have logged in. There are two ways in:
+`steptrace ui` serves the UI at http://127.0.0.1:8770 (or a free port if that one is taken) until you stop it with Ctrl+C in that terminal. Because the UI can run shell commands (bisect runs your test command), it only answers browsers that have logged in. There are two ways in:
 
 - **The link.** Starting `steptrace ui` opens your browser with a login link that works once, within 2 minutes. After that, the plain address works in that browser, also after restarts. If you started the server with `--no-browser` or in the background, use the link it prints: `http://127.0.0.1:8770/?token=` followed by the contents of `~/.steptrace/ui-token`.
 - **A password.** Under **Account** (or with `steptrace password` in a terminal) you choose a user name and password. Other browsers then get a login window. There is no default password: only someone who already has access can set one.
@@ -233,6 +233,6 @@ Everything steptrace writes lives in `~/.steptrace`; set `STEPTRACE_HOME` to use
 | At the foot of the menu | `steptrace version` | The installed version. |
 | Session folders | `steptrace folders` | Where sessions are read from; add or remove folders. |
 | Account | `steptrace password` | Sets the UI's password; log out in the UI. |
-| — | `steptrace ui` | Starts the web UI. |
+| — | `steptrace ui` | Starts the web UI; Ctrl+C stops it. |
 
 Add `--json` to any command for machine-readable output, and `--help` for its options.

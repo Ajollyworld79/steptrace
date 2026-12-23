@@ -78,7 +78,7 @@ The [user guide](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-
 
 Everything stays on your machine. Session logs are full of credentials, so everything steptrace shows (terminal, `--json`, web UI) has them masked as `[REDACTED]`: known token formats (Anthropic, OpenAI, GitHub, AWS, Slack, Stripe and more), secret-named assignments, `Authorization` headers, URL passwords and private keys. Paths under your home directory are shown as `~`. Rebuilds still use the real log, so diffs apply exactly.
 
-`steptrace ui` serves the UI at http://127.0.0.1:8770. Because bisect runs your test command, the UI only answers browsers that have logged in:
+`steptrace ui` serves the UI at http://127.0.0.1:8770 until you stop it with Ctrl+C in that terminal. Because bisect runs your test command, the UI only answers browsers that have logged in:
 
 - **The login link:** starting `steptrace ui` opens the browser with a login link that works once. After that, the plain address works in that browser, across restarts; **Log out** ends it.
 - **A password:** `steptrace password`, or **Account** in the UI, sets a user name and password for other browsers. There is no default password; only someone who already has access can set one. It is stored as a scrypt hash, and wrong attempts lock and then slow down logins.
