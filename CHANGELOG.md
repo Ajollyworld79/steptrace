@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+- The README makes clear that uv is optional: pipx and pip work too.
+
 ## 0.1.5
 
 - Fixed: the web UI showed a session's folder with its first characters at the end, e.g.
