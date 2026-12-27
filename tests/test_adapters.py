@@ -157,7 +157,7 @@ class TestCodex:
 
     def test_detail(self, codex_run: Run) -> None:
         call = CodexAdapter().detail(codex_run, codex_run.steps[6])
-        assert call.input == {"cmd": "pytest", "workdir": "/tmp/demo"}
+        assert call.input == {"cmd": "pytest", "workdir": "."}
         assert call.result == "2 passed"
         change = CodexAdapter().detail(codex_run, codex_run.steps[5])
         assert [d.op for d in change.diffs] == ["add", "delete"]

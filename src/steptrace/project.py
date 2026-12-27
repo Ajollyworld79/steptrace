@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from steptrace.gitrepo import common_dir, moved_repos, toplevel
+from steptrace.gitrepo import Repo, common_dir, moved_repos, toplevel
 from steptrace.model import RunSummary
 from steptrace.operations import OperationError
 from steptrace.store import Settings, list_runs
@@ -56,6 +56,11 @@ def project_sessions(
             continue
         if summary.cwd not in places:
             places[summary.cwd] = place(summary.cwd)
-        if (known := places[summary.cwd]) is not None:
-            found.append(ProjectSession(summary, *known))
+        known = places[summary.cwd]
+        if known is None:
+            continue
+        # A folder that is gone is matched by name; the commit, when logged, proves it.
+        if known[0] and summary.git_commit and not Repo(root).has_commit(summary.git_commit):
+            continue
+        found.append(ProjectSession(summary, *known))
     return found

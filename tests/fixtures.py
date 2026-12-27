@@ -242,7 +242,8 @@ def write_codex_session(
         _output("00:08", "c2", "ok"),
         _cx("response_item", "00:09", {
             "type": "function_call", "id": "i_c3", "name": "exec_command", "call_id": "c3",
-            "arguments": json.dumps({"cmd": "pytest", "workdir": CWD}),
+            # No path in here: `_write` cannot escape a Windows one inside a nested string.
+            "arguments": json.dumps({"cmd": "pytest", "workdir": "."}),
         }),
         _cx("response_item", "00:10", {
             "type": "function_call_output", "id": "o_c3", "call_id": "c3",

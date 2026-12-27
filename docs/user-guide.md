@@ -64,7 +64,7 @@ Credentials in session logs are shown as `[REDACTED]` everywhere: in the termina
 
 ## The history of one file
 
-**File history** / `steptrace history <file>` lists everything that changed a file, newest first: its commits, and what each of your requests made an agent do to it, in any session on this machine. It works without a test, for files that are deleted by now, and for files that were renamed in git. Run it in the project's folder, or give that with `--repo`. Open a change with `steptrace step <id> <n>`. Changes made by shell commands are not in it until they are committed, because the logs do not record them.
+**File history** / `steptrace history <file>` lists everything that changed a file, newest first: its commits, and what each of your requests made an agent do to it, in any session on this machine. It works without a test, for files that are deleted by now, and for files that were renamed in git. Run it in the project's folder, or give that with `--repo`. Open a change with `steptrace step <id> <n>`. Changes made by shell commands are not in it until they are committed, because the logs do not record them. If you have moved the project, older sessions are recognised by the folder's name, so another deleted project with the same name can show up too.
 
 ## Checking a rebuild
 

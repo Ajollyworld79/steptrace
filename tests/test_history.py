@@ -55,6 +55,13 @@ def test_follows_a_renamed_file(repo: Path) -> None:
     assert [c.text for c in out.changes] == ["rename", "Add a feature", "base"]
 
 
+def test_another_project_of_the_same_name_is_left_out(env: Path) -> None:
+    gone = env / "elsewhere" / "proj"
+    write_codex_session(env / "codex", cwd=str(gone), commit="abcdef1234567890")
+    make_repo(env / "proj")
+    assert [c.kind for c in history(env / "proj", "a.py").changes] == ["commit"]
+
+
 def test_limit_and_unknown_files(repo: Path) -> None:
     out = history(repo, "a.py", limit=1)
     assert (len(out.changes), out.total) == (1, 2)
