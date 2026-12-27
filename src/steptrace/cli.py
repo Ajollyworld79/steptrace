@@ -82,10 +82,16 @@ def _make_command(op: AnyOperation) -> Any:
         except ValidationError as exc:
             err_console.print(f"[red]Invalid input:[/red] {exc}")
             raise typer.Exit(2) from exc
+
+        def show(
+            message: str, fraction: float | None = None, data: dict[str, Any] | None = None
+        ) -> None:
+            # For someone watching. In a pipe or an agent's shell it would bury the result.
+            if err_console.is_terminal:
+                err_console.log(message)
+
         try:
-            out = op.execute(
-                args, lambda message, fraction=None, data=None: err_console.log(message)
-            )
+            out = op.execute(args, show)
         except OperationError as exc:
             err_console.print(f"[red]Error:[/red] {exc}")
             raise typer.Exit(1) from exc

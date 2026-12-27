@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from steptrace.bisect import BisectOutput
     from steptrace.why import WhyOutput
 
-MAX_DIFF = 12_000
+MAX_DIFF = 6000
 MAX_QUOTE = 1000
 MAX_OUTPUT_LINES = 40
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -33,8 +33,9 @@ def _code(text: str) -> str:
     return f"{ticks}{pad}{text}{pad}{ticks}"
 
 
-def _shortened(text: str, limit: int) -> str:
-    return text if len(text) <= limit else f"{text[:limit].rstrip()}\n[… shortened]"
+def _shortened(text: str, limit: int, rest: str = "shortened") -> str:
+    """`rest` says what was left out, or where to read it."""
+    return text if len(text) <= limit else f"{text[:limit].rstrip()}\n[… {rest}]"
 
 
 def _quote(text: str) -> str:
@@ -82,9 +83,11 @@ def commit_report(out: "WhyOutput", headline: str, failing: list[str], output: s
         parts += _doubts(out.warnings)
         return _cleaned(parts)
     parts.append("## The change")
-    parts.append("\n".join(f"- {_code(f)}" for f in out.files[:30]))
+    more = [f"- … {len(out.files) - 30} more"] if len(out.files) > 30 else []
+    parts.append("\n".join([*(f"- {_code(f)}" for f in out.files[:30]), *more]))
     if out.diff:
-        parts.append(_fenced(_shortened(out.diff, MAX_DIFF), "diff"))
+        full = f"git show {out.culprit.hash[:8]}" if out.culprit else "git diff HEAD"
+        parts.append(_fenced(_shortened(out.diff, MAX_DIFF, f"the rest: {full}"), "diff"))
     parts += _doubts(out.warnings)
     parts += [
         "## What now",
@@ -161,7 +164,8 @@ def _change(out: "BisectOutput", cwd: str | None) -> list[str]:
     for diff in out.culprit.diffs:
         parts.append(f"{diff.op} {_code(_file(diff.path, [cwd, out.repo]))}")
         if diff.diff:
-            parts.append(_fenced(_shortened(diff.diff, MAX_DIFF), "diff"))
+            rest = f"the rest: steptrace step {out.run_id} {out.first_bad_step}"
+            parts.append(_fenced(_shortened(diff.diff, MAX_DIFF, rest), "diff"))
     return parts
 
 

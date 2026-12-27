@@ -10,6 +10,10 @@
   each request made an agent do to it, across all sessions. In the web UI it is **File history**.
 - The skill now starts with `steptrace why`, so your agent no longer has to pick a session. Save
   it again to update it.
+- The skill tells your agent never to search with `git checkout` or `git bisect` in your folder,
+  where it can overwrite changes you have not committed.
+- Progress lines are only printed in a terminal, so they no longer bury the result when an agent
+  or a script runs steptrace. Reports cut large diffs earlier and say where to see the rest.
 - Fixed: commands that failed in Codex sessions were shown as ok.
 - Fixed: with an activated virtual environment that has the project installed in editable mode,
   bisect tested the code in your repository instead of the rebuilt one.

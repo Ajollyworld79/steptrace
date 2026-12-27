@@ -99,7 +99,9 @@ A file whose content can no longer be known is marked unknown from that point on
 
 **If no test shows the bug,** write a small test or script in the project. It need not be committed: steptrace puts it into the older commits. If a committed test never passed in the older commits, they are tried again with today's version of it.
 
-It runs in a clone with only what git knows, so use `--setup "npm ci"` or similar when the command needs installed dependencies. Commits that lack a tool or package today's code has are skipped, not blamed. `--runs` and `--timeout` work as in bisect, and `--repo <path>` names the project's folder when you are not in it. Agent sessions are read from this machine; commits made elsewhere are found, but not their steps.
+**Your files stay as they are.** The search happens in a clone, so changes you have not committed are safe. That is the difference from `git checkout` or `git bisect` in your own folder, which can overwrite them.
+
+The clone has only what git knows, so use `--setup "npm ci"` or similar when the command needs installed dependencies. Commits that lack a tool or package today's code has are skipped, not blamed. `--runs` and `--timeout` work as in bisect, and `--repo <path>` names the project's folder when you are not in it. Agent sessions are read from this machine; commits made elsewhere are found, but not their steps.
 
 ## Finding the step that broke a test
 

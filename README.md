@@ -1,8 +1,10 @@
 # steptrace
 
-**It used to work. Find what broke it.** `git bisect` for your coding agent's sessions.
+**It used to work. Find what broke it, without touching your work.** `git bisect` for your coding agent's sessions.
 
 A coding agent works through 100–200 steps, reports "tests pass", and something is broken. steptrace reads the session log the agent already wrote, rebuilds your repository as it was after any step (in a separate clone; your repository is never touched), and finds the first step after which your test fails. It needs no setup in the agent and makes no model calls; everything runs on your machine, so you can install it after things broke.
+
+**Your work is safe.** Looking for a bug with `git checkout` or `git bisect` in your own folder can overwrite changes you have not committed, and coding agents do it: in one of our [tests](https://github.com/Ajollyworld79/steptrace/blob/main/docs/benchmark.md), an agent without steptrace wiped out 4,300 changed lines that way. steptrace searches in clones of its own and only reads your repository.
 
 **When to use it:** whenever something used to work and the cause is not obvious: the session was long, the agent goes in circles, or something broke without anyone noticing when. If the error already shows the cause, you do not need it. With the [skill](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md#finding-the-step-that-broke-a-test) saved, your agent can reach for it by itself.
 

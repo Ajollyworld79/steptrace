@@ -1,15 +1,17 @@
 ---
 name: steptrace
-description: Find the change that broke something that used to work, across the git history, uncommitted changes and earlier coding agent sessions, and fix it; see what an earlier session did; or get files back as they were at any step of it. Use whenever knowing which change broke something would help you, and for "this used to work, why doesn't it now?", "what broke the tests?", "it worked before the last session", "which change caused this?", "what did the agent do to this file?", "get back the version from before".
+description: Safely find the change that broke something that used to work, across the git history, uncommitted changes and earlier coding agent sessions, and fix it, without checking out old versions in the user's folder; see what an earlier session did; or get files back as they were at any step of it. Use whenever knowing which change broke something would help you, and for "this used to work, why doesn't it now?", "what broke the tests?", "it worked before the last session", "which change caused this?", "what did the agent do to this file?", "get back the version from before".
 ---
 
 # steptrace
 
 `steptrace` finds the change that broke something. It searches the git history and the session logs coding agents leave on this machine, and can rebuild the repository as it was after each step of a session. It works in its own clones under `~/.steptrace` and never changes the repository.
 
+**Never search for a bug with `git checkout`, `git stash`, `git reset` or `git bisect` in the user's folder.** With uncommitted changes there, that can destroy work nobody can get back. `steptrace why` does the same search in a clone.
+
 ## When to use it
 
-Whenever it helps; you need not try anything else first. It is most useful when something used to work and the cause is not obvious, when a fix did not hold, or when the user asks what happened. If you can already see the cause, you do not need it.
+Whenever it helps; you need not try anything else first. It is most useful when something used to work and the cause is not obvious, when there are many changes to look through, when a fix did not hold, or when the user asks what happened or whether it was on purpose. If the error or a short `git log -p` of one file already shows the cause, you do not need it.
 
 ## Find and fix what broke
 
@@ -23,7 +25,7 @@ If no test shows the bug, write a small test or check script in the repository a
 steptrace why "<command>" --markdown
 ```
 
-It runs the test on the current code, on older commits and inside the session that made the change: about 5 to 20 runs, so allow several minutes for a slow test. Add when needed:
+It runs the test on the current code, on older commits and inside the session that made the change: about 5 to 20 runs, so allow several minutes for a slow test. The report is short: read all of it, without `head` or `tail`. Add when needed:
 
 - `--setup "npm ci"`: install dependencies first; the clone has only what git tracks.
 - `--runs 3`: for a flaky test; the majority wins.

@@ -259,6 +259,25 @@ def test_outside_a_repository_and_without_commits(env: Path) -> None:
         why(env / "plain", "true")
 
 
+def test_a_large_change_is_cut_and_says_where_the_rest_is(repo: Path) -> None:
+    big = "".join(f"line {i}\n" for i in range(3000))
+    (repo / "app.txt").write_text("bad\n" + big)
+    report = why(repo, "grep -q good app.txt").report
+    assert "[… the rest: git diff HEAD]" in report
+    assert len(report) < 8000
+
+    git(repo, "checkout", "-q", "app.txt")
+    culprit = commit(repo, "big", 2, app__txt="bad\n" + big)
+    assert f"[… the rest: git show {culprit[:8]}]" in why(repo, "grep -q good app.txt").report
+
+
+def test_progress_does_not_bury_the_report_in_a_pipe(repo: Path) -> None:
+    (repo / "app.txt").write_text("bad\n")
+    args = ["why", "grep -q good app.txt", "--repo", str(repo), "--markdown"]
+    result = CliRunner().invoke(build_cli(default_registry()), args)
+    assert result.output.startswith("# Broken by")  # stdout and stderr together
+
+
 def test_cli_prints_the_report(repo: Path) -> None:
     (repo / "app.txt").write_text("bad\n")
     args = ["why", "grep -q good app.txt", "--repo", str(repo)]
