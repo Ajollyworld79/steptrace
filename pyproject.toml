@@ -1,7 +1,7 @@
 [project]
 name = "agent-steptrace"
 version = "0.2.0"
-description = "Find the step that broke it: bisect, verify and rebuild your coding agent's sessions (Claude Code, Codex, Copilot, Antigravity and more)."
+description = "It used to work: find what broke it, across your commits, uncommitted changes and coding agent sessions (Claude Code, Codex, Copilot, Antigravity and more)."
 dynamic = ["readme"]
 requires-python = ">=3.13"
 license = "Apache-2.0"

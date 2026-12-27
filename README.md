@@ -2,9 +2,11 @@
 
 **It used to work. Find what broke it, without touching your work.** `git bisect` for your coding agent's sessions.
 
-A coding agent works through 100–200 steps, reports "tests pass", and something is broken. steptrace reads the session log the agent already wrote, rebuilds your repository as it was after any step (in a separate clone; your repository is never touched), and finds the first step after which your test fails. It needs no setup in the agent and makes no model calls; everything runs on your machine, so you can install it after things broke.
+A coding agent works through 100–200 steps, reports "tests pass", and something is broken. Give steptrace a command that fails, and it names the change that did it. It searches your commits, the changes you have not committed and the session logs your agents already wrote, down to the single step, with the request behind it and the agent's reasoning.
 
-**Your work is safe.** Looking for a bug with `git checkout` or `git bisect` in your own folder can overwrite changes you have not committed, and coding agents do it: in one of our [tests](https://github.com/Ajollyworld79/steptrace/blob/main/docs/benchmark.md), an agent without steptrace wiped out 4,300 changed lines that way. steptrace searches in clones of its own and only reads your repository.
+It needs no setup in the agent and makes no model calls. Everything runs on your machine, so you can install it after things broke. There is a [walkthrough with pictures](https://gustavchristensen.dev/projects/steptrace).
+
+**Your work is safe.** Looking for a bug with `git checkout` or `git bisect` in your own folder can overwrite changes you have not committed, and coding agents do it: in [our test](https://github.com/Ajollyworld79/steptrace/blob/main/docs/benchmark.md), one agent without steptrace wiped out 4,300 changed lines that way. steptrace searches in clones of its own and only reads your repository.
 
 **When to use it:** whenever something used to work and the cause is not obvious: the session was long, the agent goes in circles, or something broke without anyone noticing when. If the error already shows the cause, you do not need it. With the [skill](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md#finding-the-step-that-broke-a-test) saved, your agent can reach for it by itself.
 
@@ -21,33 +23,35 @@ pip install agent-steptrace        # with pip and Python 3.13 or newer, best in 
 [uv](https://docs.astral.sh/uv/) is the easiest, but not required. On PyPI the package is called `agent-steptrace`; the command is `steptrace`. Then try the demo:
 
 ```sh
-steptrace demo               # a small repo plus a recorded 53-step Claude Code session
-steptrace bisect demo --test "python3 -m unittest -q"
+steptrace demo                        # a small repo plus a recorded 53-step Claude Code session
+cd ~/.steptrace/demo/invoice-tool
+steptrace why "python3 -m unittest -q"
 ```
-
-On your own project, ask why a test that used to pass now fails:
-
-```sh
-steptrace why "pytest tests/test_login.py"
-```
-
-You need not know when it broke. `why` searches your commits and the changes you have not committed yet, and when an agent did it, names the step. If no test shows the bug, write a small one first; it need not be committed.
 
 On Windows, write `python` instead of `python3`, and install [Git for Windows](https://gitforwindows.org/). To run it from a clone instead, see [Development](#development).
 
-In the demo, the user asks the agent to stop float drift in an invoicing tool. The agent switches to whole øre with `int(amount * 100)`, which truncates, runs only the CLI tests and reports "Tests pass". `bisect` tests 6 of the session's states in about a second and prints:
+In the demo, the user asks the agent to stop float drift in an invoicing tool. The agent switches to whole øre with `int(amount * 100)`, which truncates, runs only the CLI tests and reports "Tests pass". Nothing is committed. `why` finds that the last commit passes, goes on inside the session, tests 6 of its states and prints:
 
 - **The culprit:** step #44, with its diff.
 - **The request:** the user's message that led to it.
 - **The reasoning:** the agent's thinking right before it.
 
-![steptrace bisect on the demo session](https://raw.githubusercontent.com/Ajollyworld79/steptrace/main/docs/media/bisect-cli.svg)
+![steptrace why on the demo](https://raw.githubusercontent.com/Ajollyworld79/steptrace/main/docs/media/why-cli.svg)
 
-The same in the browser: `steptrace ui`. Open **Demo**, then the timeline, and press **Bisect**; the test command is already filled in. Each tested step turns green or red while the bisect runs:
+Then ask it about your own project, in the project's folder:
 
-![Live bisect in the web UI](https://raw.githubusercontent.com/Ajollyworld79/steptrace/main/docs/media/bisect-ui.gif)
+```sh
+steptrace why "pytest tests/test_login.py"   # what broke this?
+steptrace history src/login.py               # who changed this file, when and why?
+```
 
-To look inside one session of your own: `steptrace ls`, then `steptrace tests <id>` for the test commands the agent itself ran, then `steptrace bisect <id> --test "<command>"`. The [user guide](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md) explains every page and command; it is also under **Guide** in the UI.
+You need not know when it broke, or which session did it. If no test shows the bug, write a small one first; it need not be committed.
+
+The same in the browser: run `steptrace ui` and open **What broke it?**
+
+![What broke it? in the web UI](https://raw.githubusercontent.com/Ajollyworld79/steptrace/main/docs/media/why-ui.gif)
+
+To look inside one session: `steptrace ls`, then `steptrace show <id>`. The [user guide](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md) explains every page and command; it is also under **Guide** in the UI.
 
 ## What it does
 
@@ -59,7 +63,7 @@ Every command works the same in the terminal and in the web UI.
 | `why "<cmd>"` | What broke a test that used to pass: the commit or uncommitted change, found through the git history, and the step of the agent session that made it when a log shows it. |
 | `history <file>` | Who changed a file, when and why: its commits, and what each request made an agent do to it, across all sessions. |
 | `bisect <id> --test "<cmd>"` | The first step after which the test fails, with its diff, the user's request and the agent's reasoning. It warns when unlogged shell commands in between, or files it could not rebuild exactly, could be the real cause. `--runs`, `--setup`, `--timeout` and `--linear` cover flaky, slow and non-monotonic tests. |
-| `skill` | A skill for your coding agent: ask it "what broke the tests?" and it runs steptrace and fixes the bug itself. |
+| `skill` | A skill for your coding agent: say "this used to work, why doesn't it now?" and it finds the change and fixes the bug itself. |
 | `tests <id>` | Test commands to bisect with: the ones the agent ran most, then those the repository declares (`package.json`, pytest, `Makefile`, Cargo, Go, Maven, Gradle, .NET and more). Any command works, in any language: bisect only looks at its exit code. |
 | `checkout <id> <step>` | The repository as it was right after a step, in a separate clone; `git diff` there shows what the agent changed. |
 | `verify <id>` | Rebuilds every file and checks it against everything the log can prove. Each step is ok, opaque (a shell command could have changed files unlogged), uncertain or mismatch, with the likely cause named. |

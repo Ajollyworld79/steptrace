@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - New: `steptrace why "<command>"` finds what broke a test that used to pass, without knowing
   when it broke or in which session. It searches the git history and changes that are not
