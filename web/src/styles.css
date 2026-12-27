@@ -254,6 +254,10 @@ code.wrap {
   border-radius: var(--radius-small);
 }
 
+.callout + p {
+  margin-top: 0.6rem;
+}
+
 .callout-row {
   display: flex;
   align-items: center;

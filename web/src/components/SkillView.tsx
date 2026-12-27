@@ -54,8 +54,8 @@ export function SkillView() {
   return (
     <section className="card skill" aria-label="Agent skill">
       <p>
-        With this skill your agent can answer “what broke the tests?” by itself: it finds the session, bisects it and
-        fixes the bug.
+        With this skill your agent can answer “this used to work, why doesn't it now?” by itself: it finds the change
+        without touching your uncommitted work, and fixes the bug.
       </p>
       {error && (
         <p role="alert" className="callout callout-bad">
