@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- New: `steptrace why "<command>"` finds what broke a test that used to pass, without knowing
+  when it broke or in which session. It searches the git history and changes that are not
+  committed yet, then names the step of the agent session that did it when a log shows it. The
+  test can be a new one that is not committed. In the web UI it is **What broke it?**.
+- The skill now starts with `steptrace why`, so your agent no longer has to pick a session. Save
+  it again to update it.
+- Fixed: commands that failed in Codex sessions were shown as ok.
+- Fixed: with an activated virtual environment that has the project installed in editable mode,
+  bisect tested the code in your repository instead of the rebuilt one.
+
 ## 0.1.6
 
 - The README makes clear that uv is optional: pipx and pip work too.

@@ -60,15 +60,15 @@ def test_an_older_version_is_updated_but_a_changed_file_is_kept(
 def test_every_command_in_the_skill_exists() -> None:
     commands = get_command(build_cli(default_registry())).commands  # type: ignore[attr-defined]
     used = re.findall(
-        r"steptrace ((?:bisect|checkout|ls|show|step|tests|verify)\b[^`\n#]*)", skill._text()
+        r"steptrace ((?:bisect|checkout|ls|show|step|tests|verify|why)\b[^`\n#]*)", skill._text()
     )
     assert {line.split()[0] for line in used} == {
-        "bisect", "checkout", "ls", "show", "step", "tests", "verify",
+        "bisect", "checkout", "ls", "show", "step", "tests", "verify", "why",
     }  # fmt: skip
     for line in used:
         name, *words = shlex.split(line.replace("<", "").replace(">", ""))
         options = {o for p in commands[name].params for o in p.opts}
         assert {w for w in words if w.startswith("--")} <= options, line
-    bisect_options = {o for p in commands["bisect"].params for o in p.opts}
+    why_options = {o for p in commands["why"].params for o in p.opts}
     listed = set(re.findall(r"^- `(--[a-z]+)", skill._text(), re.MULTILINE)) - {"--json"}
-    assert listed <= bisect_options
+    assert listed <= why_options

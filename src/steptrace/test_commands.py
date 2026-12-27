@@ -11,6 +11,8 @@ import re
 import shlex
 import tomllib
 from collections import Counter
+from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +20,7 @@ from pydantic import BaseModel, Field
 from rich.console import RenderableType
 from rich.table import Table
 
-from steptrace.model import Run
+from steptrace.model import Run, Step
 from steptrace.operations import (
     CHOICES,
     POSITIONAL,
@@ -162,24 +164,36 @@ def absolutize(command: str, cwd: Path | None) -> str:
     return LOCAL_TOOLS.sub(fix, command)
 
 
-def _from_session(run: Run, cwd: Path | None) -> list[TestCommand]:
+def _test_runs(run: Run, cwd: Path | None) -> Iterator[tuple[Step, str]]:
+    """The session's plain test runs, newest first, with the command as bisect runs it."""
     adapter = ADAPTERS[run.agent]
     candidates = [
         s
         for s in run.steps
         if s.kind == "tool" and s.side_effects == "opaque" and TEST_RUNNER.search(s.summary or "")
     ][-MAX_LOOKUPS:]
-    counts: Counter[str] = Counter()
-    last: dict[str, int] = {}
-    for step in candidates:
+    for step in reversed(candidates):
         raw = _command_of(adapter.detail(run, step).input)
         command = runnable(raw) if raw else None
         # Output is redacted, so a command with an inline credential could not be rerun.
-        if command is None or contains_secret(command):
-            continue
-        command = absolutize(command, cwd)
+        if command is not None and not contains_secret(command):
+            yield step, absolutize(command, cwd)
+
+
+def last_passed(run: Run, command: str, cwd: Path) -> datetime | None:
+    """When the session last ran exactly this command and it succeeded."""
+    for step, ran in _test_runs(run, cwd):
+        if ran == command and step.status == "ok":
+            return step.ended_at or step.timestamp
+    return None
+
+
+def _from_session(run: Run, cwd: Path | None) -> list[TestCommand]:
+    counts: Counter[str] = Counter()
+    last: dict[str, int] = {}
+    for step, command in _test_runs(run, cwd):
         counts[command] += 1
-        last[command] = step.index
+        last.setdefault(command, step.index)
     ranked = sorted(counts, key=lambda c: (-counts[c], -last[c]))
     return [
         TestCommand(

@@ -216,9 +216,10 @@ class CodexAdapter:
                         call.sources.append(_ref(line))
                         call.ended_at = ts
                         output = self._output_text(payload.get("output"))
-                        failed = output.startswith(spec.error_prefixes)
+                        rejected = output.startswith(spec.error_prefixes)
+                        failed = rejected or spec.command_failed(output)
                         call.status = "error" if failed else "ok"
-                        if failed and call.side_effects == "files":
+                        if rejected and call.side_effects == "files":
                             call.side_effects = "none"  # the patch was rejected
                 case ["item", "UserMessage"]:
                     if text := _item_text(payload).strip():

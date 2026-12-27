@@ -85,7 +85,21 @@ A file whose content can no longer be known is marked unknown from that point on
 
 **Checkout** / `steptrace checkout <id> <n>` creates a separate clone with the files as they were right after step `n`. It goes in `~/.steptrace/checkouts/` unless you pass `--dir`. Run `git diff` there to see everything the agent had changed by then.
 
+## Finding what broke something that used to work
+
+**What broke it?** / `steptrace why "<command>"` answers "this used to work, why doesn't it now?". Run it in the project's folder, with a command that fails. You need not know when it broke, or whether you or an agent did it:
+1. **Now:** it runs the command on the code as it is, including changes that are not committed. If it passes there, the cause is something git does not track.
+2. **Back in time:** it looks for an older commit where the command passes. A session that ran the same command successfully tells it where to start; otherwise it looks 1, 2, 4, 8 … commits back.
+3. **The commit:** it searches between the two, like `git bisect`, also through merged branches.
+4. **The step:** it bisects the sessions that changed the same files just before, and names the step when a session's log shows the test breaking there. Otherwise the answer is the commit, or the change that is not committed yet.
+
+**If no test shows the bug,** write a small test or script in the project. It need not be committed: steptrace puts it into the older commits. If a committed test never passed in the older commits, they are tried again with today's version of it.
+
+It runs in a clone with only what git knows, so use `--setup "npm ci"` or similar when the command needs installed dependencies. Commits that lack a tool or package today's code has are skipped, not blamed. `--runs` and `--timeout` work as in bisect, and `--repo <path>` names the project's folder when you are not in it. Agent sessions are read from this machine; commits made elsewhere are found, but not their steps.
+
 ## Finding the step that broke a test
+
+When you already know which session did it, search only that one.
 
 **Bisect** / `steptrace bisect <id> --test "<command>"` rebuilds the repository at the states between the start and the end of the session and runs your test there. It tests about log₂ of the states (a session with 130 file changes needs about 8 runs) and reports the first step after which the test fails. It also shows:
 - **The culprit's diff.**
@@ -125,7 +139,7 @@ Results are cached per state and command, so running bisect again is quick. The 
 - **File an issue:** paste it.
 - **Have an agent fix it:** paste it into the agent's chat, or save it with `> report.md` and ask the agent to read that file and fix the bug. An agent that can run shell commands can also run the command itself.
 
-**Teach your agent to do it all.** steptrace comes with a skill: instructions your agent loads when you ask something like "what broke the tests?". It then picks the session, bisects and fixes the bug on its own. Save it with the buttons under **Agent skill** in the UI, or:
+**Teach your agent to do it all.** steptrace comes with a skill: instructions your agent loads when you ask something like "this used to work, why doesn't it now?". It then finds the change and fixes the bug on its own. Save it with the buttons under **Agent skill** in the UI, or:
 
 ```sh
 steptrace skill --save-for claude-code    # ~/.claude/skills
@@ -225,7 +239,8 @@ Everything steptrace writes lives in `~/.steptrace`; set `STEPTRACE_HOME` to use
 | All sessions | `steptrace ls` | Lists sessions, newest first. |
 | Timeline | `steptrace show` | One session, step by step. |
 | Step details | `steptrace step` | One step in full: input, result and diffs. |
-| Bisect | `steptrace bisect` | Finds the first step after which a test fails. |
+| What broke it? | `steptrace why` | Finds what broke a test that used to pass: the commit and the agent's step. |
+| Bisect | `steptrace bisect` | Finds the first step of one session after which a test fails. |
 | Test commands | `steptrace tests` | Suggests test commands for bisect. |
 | Checkout | `steptrace checkout` | The repository as it was right after a step, in a separate clone. |
 | Verify | `steptrace verify` | Rebuilds a session's files and checks them. |

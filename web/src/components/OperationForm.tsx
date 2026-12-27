@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import type { JsonObject } from "../api/client";
-import { CommandPicker, SessionPicker } from "./Pickers";
+import { CommandPicker, FolderPicker, SessionPicker } from "./Pickers";
 
 type FieldKind = "string" | "integer" | "number" | "boolean" | "enum";
 
@@ -143,6 +143,13 @@ export function OperationForm({ schema, busy, onSubmit, initial, autoRun }: Prop
                   <CommandPicker
                     id={id}
                     run={String(values.run ?? "")}
+                    value={value}
+                    onChange={(v) => set(f.name, v)}
+                    required={f.required}
+                  />
+                ) : f.choices === "folders" ? (
+                  <FolderPicker
+                    id={id}
                     value={value}
                     onChange={(v) => set(f.name, v)}
                     required={f.required}

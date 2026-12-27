@@ -100,7 +100,7 @@ UNKNOWN = _Unknown()
 type Content = str | _Unknown | None  # None: the file does not exist
 
 
-def _relative(path: str, old_root: Path) -> str | None:
+def relative_to_repo(path: str, old_root: Path) -> str | None:
     """`path` relative to the session's repository root, or None if outside it."""
     # Normalised first: `is_relative_to` compares text, so `<root>/../../x` would otherwise
     # count as inside and later be joined onto another root, escaping it.
@@ -242,7 +242,7 @@ class _Rebuild:
         self.state[rel] = truth.content  # continue from the independent snapshot
 
     def apply_change(self, change: Change) -> None:
-        rel = _relative(change.path, self.located.old_root)
+        rel = relative_to_repo(change.path, self.located.old_root)
         if rel is None:
             self.outside.add(change.path)
             self.mark(change.step, "ok", f"{change.path} is outside the repository")
@@ -336,7 +336,7 @@ class _Rebuild:
 
         target = rel
         if change.op == "move" and change.move_to:
-            moved = _relative(change.move_to, self.located.old_root)
+            moved = relative_to_repo(change.move_to, self.located.old_root)
             self.record(step, rel, None)
             if moved is None:
                 self.outside.add(change.move_to)
@@ -520,17 +520,17 @@ def rebuild(run: Run, settings: Settings, explicit_repo: str | None = None) -> R
     paths: set[str] = set()
     for change in changes:
         for p in (change.path, change.move_to):
-            if p and (rel := _relative(p, located.old_root)) is not None:
+            if p and (rel := relative_to_repo(p, located.old_root)) is not None:
                 paths.add(rel)
     truths_by_path: dict[str, list[Truth]] = defaultdict(list)
     for truth in truths:
-        if (rel := _relative(truth.path, located.old_root)) is not None:
+        if (rel := relative_to_repo(truth.path, located.old_root)) is not None:
             truths_by_path[rel].append(truth)
             paths.add(rel)
     work.load_base(paths)
 
     for change in changes:
-        rel = _relative(change.path, located.old_root)
+        rel = relative_to_repo(change.path, located.old_root)
         when = _change_time(run, change.step)
         if rel is not None and when is not None:
             pending = truths_by_path[rel]

@@ -34,6 +34,8 @@ class AdapterSpec:
     paths: dict[str, tuple[str, ...]]
     tool_classes: dict[str, SideEffects]
     error_prefixes: tuple[str, ...] = ()
+    exit_codes: tuple[re.Pattern[str], ...] = ()
+    """Where a command's exit code stands in its output, when the log has no status."""
     unversioned: bool = False
     """The agent does not record its version; drift in entry types and fields still shows."""
 
@@ -46,6 +48,10 @@ class AdapterSpec:
             return False
         # Compare on the tested precision so 2.1.400 counts as 2.1.x when max is "2.1".
         return low <= parsed[: len(low)] and parsed[: len(high)] <= high
+
+    def command_failed(self, output: str) -> bool:
+        """Whether a command (or one of several in a tool call) exited with an error."""
+        return any(int(m.group(1)) != 0 for p in self.exit_codes for m in p.finditer(output))
 
     def classify_tool(self, name: str) -> SideEffects:
         if name in self.tool_classes:
@@ -73,6 +79,9 @@ def load_spec(name: str) -> AdapterSpec:
         paths={k: tuple(v) for k, v in raw["paths"].items()},
         tool_classes=tool_classes,
         error_prefixes=tuple(raw.get("errors", {}).get("output_prefixes", [])),
+        exit_codes=tuple(
+            re.compile(p, re.MULTILINE) for p in raw.get("errors", {}).get("exit_codes", [])
+        ),
         unversioned=bool(raw["tested"].get("unversioned", False)),
     )
 

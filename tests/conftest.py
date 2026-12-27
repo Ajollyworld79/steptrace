@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel, Field
 
-from steptrace.bisect import Workdir
+from steptrace.bisect import Clone
 from steptrace.operations import Operation, OperationError, OperationRegistry, Progress
 
 
@@ -48,7 +48,7 @@ def _no_bisect_wait(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPa
     """Bisect waits up to a second per state for build caches; only tests marked
     `build_cache` use a cache that needs it."""
     if request.node.get_closest_marker("build_cache") is None:
-        monkeypatch.setattr(Workdir, "_wait_for_new_second", lambda self: None)
+        monkeypatch.setattr(Clone, "_wait_for_new_second", lambda self: None)
 
 
 @pytest.fixture

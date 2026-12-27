@@ -10,6 +10,7 @@ import { CheckoutView, DoctorView, VerifyView } from "./components/StateViews";
 import { StepDetailView } from "./components/StepDetailView";
 import { TestsView } from "./components/TestsView";
 import { Timeline } from "./components/Timeline";
+import { WhyView } from "./components/WhyView";
 
 type Schemas = components["schemas"];
 
@@ -26,6 +27,7 @@ const renderers: Record<string, (out: JsonObject) => ReactNode> = {
   verify: (out) => <VerifyView out={out as unknown as Schemas["VerifyOutput"]} />,
   checkout: (out) => <CheckoutView out={out as unknown as Schemas["CheckoutOutput"]} />,
   doctor: (out) => <DoctorView out={out as unknown as Schemas["DoctorOutput"]} />,
+  why: (out) => <WhyView out={out as unknown as Schemas["WhyOutput"]} />,
   bisect: (out) => <BisectView out={out as unknown as Schemas["BisectOutput"]} />,
   demo: (out) => <DemoView out={out as unknown as Schemas["DemoOutput"]} />,
   folders: (out) => <FoldersView out={out as unknown as Schemas["FoldersOutput"]} />,

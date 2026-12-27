@@ -1,6 +1,6 @@
 # steptrace
 
-**Find the step that broke it.** `git bisect` for your coding agent's sessions.
+**It used to work. Find what broke it.** `git bisect` for your coding agent's sessions.
 
 A coding agent works through 100–200 steps, reports "tests pass", and something is broken. steptrace reads the session log the agent already wrote, rebuilds your repository as it was after any step (in a separate clone; your repository is never touched), and finds the first step after which your test fails. It needs no setup in the agent and makes no model calls; everything runs on your machine, so you can install it after things broke.
 
@@ -23,6 +23,14 @@ steptrace demo               # a small repo plus a recorded 53-step Claude Code 
 steptrace bisect demo --test "python3 -m unittest -q"
 ```
 
+On your own project, ask why a test that used to pass now fails:
+
+```sh
+steptrace why "pytest tests/test_login.py"
+```
+
+You need not know when it broke. `why` searches your commits and the changes you have not committed yet, and when an agent did it, names the step. If no test shows the bug, write a small one first; it need not be committed.
+
 On Windows, write `python` instead of `python3`, and install [Git for Windows](https://gitforwindows.org/). To run it from a clone instead, see [Development](#development).
 
 In the demo, the user asks the agent to stop float drift in an invoicing tool. The agent switches to whole øre with `int(amount * 100)`, which truncates, runs only the CLI tests and reports "Tests pass". `bisect` tests 6 of the session's states in about a second and prints:
@@ -37,7 +45,7 @@ The same in the browser: `steptrace ui`. Open **Demo**, then the timeline, and p
 
 ![Live bisect in the web UI](https://raw.githubusercontent.com/Ajollyworld79/steptrace/main/docs/media/bisect-ui.gif)
 
-Then try your own sessions: `steptrace ls`, then `steptrace tests <id>` for the test commands the agent itself ran, then `steptrace bisect <id> --test "<command>"`. The [user guide](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md) explains every page and command; it is also under **Guide** in the UI.
+To look inside one session of your own: `steptrace ls`, then `steptrace tests <id>` for the test commands the agent itself ran, then `steptrace bisect <id> --test "<command>"`. The [user guide](https://github.com/Ajollyworld79/steptrace/blob/main/docs/user-guide.md) explains every page and command; it is also under **Guide** in the UI.
 
 ## What it does
 
@@ -46,6 +54,7 @@ Every command works the same in the terminal and in the web UI.
 | Command | What it does |
 |---|---|
 | `ls`, `show`, `step` | Sessions, newest first; a session's timeline of messages, tool calls and file changes; one step in full with its diffs. |
+| `why "<cmd>"` | What broke a test that used to pass: the commit or uncommitted change, found through the git history, and the step of the agent session that made it when a log shows it. |
 | `bisect <id> --test "<cmd>"` | The first step after which the test fails, with its diff, the user's request and the agent's reasoning. It warns when unlogged shell commands in between, or files it could not rebuild exactly, could be the real cause. `--runs`, `--setup`, `--timeout` and `--linear` cover flaky, slow and non-monotonic tests. |
 | `skill` | A skill for your coding agent: ask it "what broke the tests?" and it runs steptrace and fixes the bug itself. |
 | `tests <id>` | Test commands to bisect with: the ones the agent ran most, then those the repository declares (`package.json`, pytest, `Makefile`, Cargo, Go, Maven, Gradle, .NET and more). Any command works, in any language: bisect only looks at its exit code. |
@@ -123,11 +132,11 @@ To hear about an agent's log format change the day it happens, run `uv run scrip
 
 ## Roadmap
 
-steptrace does one thing: it finds the step where a coding agent broke your code, from the logs that are already there. It is a tool to have around, for you or your agent to pick up when needed.
+steptrace does one thing: it finds the change that broke your code, from the git history and the logs that are already there. It is a tool to have around, for you or your agent to pick up when needed.
 
 - **Now: reliability.** Rebuild more real sessions exactly, and keep up when a core agent changes its log format.
-- **Next: there when needed.** Agents that reach for steptrace by themselves when they are stuck, and a shorter way from install to the first answer.
-- **Maybe, if people ask for it:** bisecting across several sessions, and an easier way to continue from the last good step.
+- **Next: there when needed.** Agents that reach for steptrace by themselves when they are stuck, and the history of a file across all sessions: who changed it, when and why.
+- **Maybe, if people ask for it:** an easier way to continue from the last good step.
 
 ## License
 

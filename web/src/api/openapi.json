@@ -407,6 +407,81 @@
         "title": "CheckoutOutput",
         "type": "object"
       },
+      "CommitInfo": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "at",
+          "subject"
+        ],
+        "title": "CommitInfo",
+        "type": "object"
+      },
+      "CommitProbe": {
+        "properties": {
+          "cached": {
+            "default": false,
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommitInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flaky": {
+            "default": false,
+            "title": "Flaky",
+            "type": "boolean"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/Verdict"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "output": {
+            "default": "",
+            "title": "Output",
+            "type": "string"
+          },
+          "seconds": {
+            "default": 0,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "commit",
+          "verdict",
+          "outcomes"
+        ],
+        "title": "CommitProbe",
+        "type": "object"
+      },
       "DemoInput": {
         "properties": {},
         "title": "DemoInput",
@@ -2187,6 +2262,192 @@
         ],
         "title": "VersionOutput",
         "type": "object"
+      },
+      "WhyInput": {
+        "properties": {
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project's folder; the test runs from there. Default: the current one.",
+            "title": "Repo",
+            "ui_choices": "folders"
+          },
+          "runs": {
+            "default": 1,
+            "description": "Runs per state; the majority wins.",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Runs",
+            "type": "integer"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shell command run before the test in each state (e.g. npm ci).",
+            "title": "Setup"
+          },
+          "test": {
+            "cli_positional": true,
+            "description": "Shell command that fails now and used to pass: exit 0 = good, 125 = skip, anything else = bad. It runs in a clone of the repository.",
+            "title": "Test",
+            "type": "string"
+          },
+          "timeout": {
+            "default": 300,
+            "description": "Seconds per run; a timeout counts as skip.",
+            "minimum": 1.0,
+            "title": "Timeout",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "test"
+        ],
+        "title": "WhyInput",
+        "type": "object"
+      },
+      "WhyOutput": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CommitInfo"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "culprit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommitInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diff": {
+            "default": "",
+            "title": "Diff",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "last_good": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CommitInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "probes": {
+            "items": {
+              "$ref": "#/components/schemas/CommitProbe"
+            },
+            "title": "Probes",
+            "type": "array"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "report": {
+            "default": "",
+            "title": "Report",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "found",
+              "passes_now",
+              "never_passed",
+              "inconclusive"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BisectOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Title"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup"
+          },
+          "test": {
+            "title": "Test",
+            "type": "string"
+          },
+          "uncommitted": {
+            "default": false,
+            "title": "Uncommitted",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "workdir": {
+            "title": "Workdir",
+            "type": "string"
+          }
+        },
+        "required": [
+          "test",
+          "setup",
+          "repo",
+          "workdir",
+          "result",
+          "probes"
+        ],
+        "title": "WhyOutput",
+        "type": "object"
       }
     }
   },
@@ -2822,6 +3083,44 @@
           }
         },
         "summary": "Show the steptrace version."
+      }
+    },
+    "/api/ops/why": {
+      "post": {
+        "operationId": "why",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhyOutput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find what broke a test that used to pass: the commit, and the agent's step."
       }
     },
     "/api/password": {

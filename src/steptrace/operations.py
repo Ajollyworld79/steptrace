@@ -38,7 +38,7 @@ POSITIONAL = "cli_positional"
 CHOICES = "ui_choices"
 """Set `json_schema_extra={CHOICES: ...}` to let the UI offer a picker instead of free text:
 "runs" lists sessions (from `ls`); "tests" suggests commands (from `tests`, for the form's
-`run`). The CLI ignores it."""
+`run`); "folders" lists the folders sessions ran in. The CLI ignores it."""
 
 
 class OperationError(Exception):

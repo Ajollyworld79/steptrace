@@ -63,6 +63,14 @@ exit_code = ["exit_code"]
 # A tool output starting with one of these means the call failed and changed nothing.
 [errors]
 output_prefixes = ["apply_patch verification failed"]
+# Codex records no status for a command, only its exit code in the text of the output, in
+# these places. The command's own output is not searched: it may quote an exit code too.
+exit_codes = [
+    '\A(?:(?!Output:).*\n){0,8}?Process exited with code (\d+)',
+    '\AExit code: (\d+)',
+    '^\{(?:"\w+":(?:"[^"\n]*"|[\d.]+),)*"exit_code":(\d+)',
+    '"metadata":\{"exit_code":(\d+)',
+]
 
 # Side-effect class per tool call name; a trailing * matches a prefix.
 [tools]

@@ -38,11 +38,12 @@ version_op = Operation(
 
 
 def all_operations() -> list[AnyOperation]:
-    from steptrace import bisect, demo, folders, run_ops, skill, state_ops, test_commands
+    from steptrace import bisect, demo, folders, run_ops, skill, state_ops, test_commands, why
 
     return [
         *run_ops.OPERATIONS,
         *state_ops.OPERATIONS,
+        *why.OPERATIONS,
         *bisect.OPERATIONS,
         *test_commands.OPERATIONS,
         *demo.OPERATIONS,

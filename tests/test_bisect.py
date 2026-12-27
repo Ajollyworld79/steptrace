@@ -6,6 +6,7 @@ Steps #4 (exec) and #6, #8 are opaque.
 """
 
 import json
+import os
 import shlex
 import sys
 import time
@@ -214,7 +215,9 @@ def test_a_clock_set_back_does_not_reuse_a_timestamp(env: Path) -> None:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX virtualenv layout and quoting")
-def test_editable_installs_are_imported_from_the_clone(tmp_path: Path) -> None:
+def test_editable_installs_are_imported_from_the_clone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     repo, clone = tmp_path / "repo", tmp_path / "clone"
     (repo / "src").mkdir(parents=True)
     site = repo / ".venv" / "lib" / "python3.14" / "site-packages"
@@ -225,6 +228,14 @@ def test_editable_installs_are_imported_from_the_clone(tmp_path: Path) -> None:
 
     assert editable_sources(f"{repo}/.venv/bin/python -m pytest", repo, clone) == [clone / "src"]
     assert editable_sources("python3 -m pytest", repo, clone) == []
+
+    # The same virtualenv, activated instead of named by its path.
+    program = repo / ".venv" / "bin" / "pytest"
+    program.parent.mkdir()
+    program.write_text("#!/bin/sh\n")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", str(program.parent), prepend=os.pathsep)
+    assert editable_sources("pytest -x", repo, clone) == [clone / "src"]
 
 
 def test_a_missing_dependency_is_named_with_the_install_command(tmp_path: Path) -> None:

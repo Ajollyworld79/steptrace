@@ -10,6 +10,7 @@ from steptrace.redact import shown_path
 
 if TYPE_CHECKING:
     from steptrace.bisect import BisectOutput
+    from steptrace.why import WhyOutput
 
 MAX_DIFF = 12_000
 MAX_QUOTE = 1000
@@ -49,6 +50,72 @@ def _file(path: str, roots: list[str | None]) -> str:
     return shown_path(path)
 
 
+def commit_report(out: "WhyOutput", headline: str, failing: list[str], output: str) -> str:
+    """`output` is what the test prints on the code as it is now."""
+    test = _code(out.test)
+    parts = [f"# {headline}"]
+    if out.result != "found":
+        parts.append(f"Test: {test}")
+        if out.candidates:
+            parts.append("\n".join(f"- {c.hash[:8]} {c.subject}" for c in out.candidates))
+        if output.strip() and out.result != "passes_now":
+            parts += ["## How it fails now", _tail(output, out.workdir)]
+        parts += _doubts(out.warnings)
+        return _cleaned(parts)
+    if out.last_good:
+        good = out.last_good
+        parts.append(
+            f"{test} last passes at commit {good.hash[:8]} ({good.at:%Y-%m-%d}): {good.subject}"
+        )
+    if output.strip() and out.session is None:  # else the session's report shows it
+        parts.append("## How it fails now")
+        if failing:
+            parts.append("\n".join(f"- {_code(name)}" for name in failing))
+        parts.append(_tail(output, out.workdir))
+    if out.session is not None:
+        # The session's own report without its heading, which is in the headline here.
+        _, _, step = out.session.report.partition("\n\n")
+        parts += [
+            f"## The step\n\nSession: {out.session_title or out.session.run_id}",
+            step.strip(),
+        ]
+        parts += _doubts(out.warnings)
+        return _cleaned(parts)
+    parts.append("## The change")
+    parts.append("\n".join(f"- {_code(f)}" for f in out.files[:30]))
+    if out.diff:
+        parts.append(_fenced(_shortened(out.diff, MAX_DIFF), "diff"))
+    parts += _doubts(out.warnings)
+    parts += [
+        "## What now",
+        "The code may have changed since, so find the cause in the current files rather than"
+        " reverting the diff. Keep what the change set out to do, fix what it broke, and run"
+        f" {test} until it passes.",
+    ]
+    return _cleaned(parts)
+
+
+def _doubts(warnings: list[str]) -> list[str]:
+    return ["## Reasons for doubt", "\n".join(f"- {w}" for w in warnings)] if warnings else []
+
+
+def _cleaned(parts: list[str]) -> str:
+    # Quoted text and test output may name files in the user's home folder.
+    return _ANSI.sub("", "\n\n".join(parts) + "\n").replace(f"{Path.home()}/", "~/")
+
+
+def _tail(output: str, workdir: str) -> str:
+    output = _ANSI.sub("", output).strip()
+    # The test ran in steptrace's clone; whoever fixes this must edit the real repository.
+    # Resolved first: on macOS it is /private/tmp/…, which contains /tmp/….
+    for clone in (str(Path(workdir).resolve()), workdir):
+        output = output.replace(f"{clone}{os.sep}", "")
+    lines = output.splitlines()
+    if len(lines) > MAX_OUTPUT_LINES:
+        lines = ["[… shortened]", *lines[-MAX_OUTPUT_LINES:]]
+    return _fenced("\n".join(lines), "text")
+
+
 def markdown_report(
     out: "BisectOutput", *, agent: str, cwd: str | None, failing: list[str], headline: str
 ) -> str:
@@ -71,32 +138,20 @@ def markdown_report(
     if out.context:
         parts.append("## What led to it")
         parts += [f"**#{n.index} {n.kind}**\n\n{_quote(n.text)}" for n in out.context]
-    if out.warnings:
-        parts.append("## Reasons for doubt")
-        parts.append("\n".join(f"- {w}" for w in out.warnings))
+    parts += _doubts(out.warnings)
     if out.first_bad_step is not None:
         parts += _next(out, test)
-    text = "\n\n".join(parts) + "\n"
-    # Quoted text and test output may name files in the user's home folder.
-    return _ANSI.sub("", text).replace(f"{Path.home()}/", "~/")
+    return _cleaned(parts)
 
 
 def _failure(out: "BisectOutput", failing: list[str]) -> list[str]:
     probe = next((p for p in out.probes if p.step == out.first_bad_step), None)
-    output = _ANSI.sub("", probe.output).strip() if probe else ""
-    if not output:
+    if probe is None or not _ANSI.sub("", probe.output).strip():
         return []
-    # The test ran in bisect's clone; whoever fixes this must edit the real repository.
-    # Resolved first: on macOS it is /private/tmp/…, which contains /tmp/….
-    for clone in (str(Path(out.workdir).resolve()), out.workdir):
-        output = output.replace(f"{clone}{os.sep}", "")
     parts = ["## How it fails"]
     if failing:
         parts.append("\n".join(f"- {_code(name)}" for name in failing))
-    lines = output.splitlines()
-    if len(lines) > MAX_OUTPUT_LINES:
-        lines = ["[… shortened]", *lines[-MAX_OUTPUT_LINES:]]
-    return [*parts, _fenced("\n".join(lines), "text")]
+    return [*parts, _tail(probe.output, out.workdir)]
 
 
 def _change(out: "BisectOutput", cwd: str | None) -> list[str]:

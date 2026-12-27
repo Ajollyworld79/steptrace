@@ -12,7 +12,7 @@ from steptrace.blobs import BlobStore
 from steptrace.gitrepo import Repo
 from steptrace.operations import OperationError
 from steptrace.operations import no_progress as _noop
-from steptrace.reconstruct import FileVersion, Reconstruction, _relative, load_reconstruction
+from steptrace.reconstruct import FileVersion, Reconstruction, load_reconstruction, relative_to_repo
 from steptrace.state_ops import CheckoutInput, _checkout
 from steptrace.store import Settings, inside, list_runs, load_run, safe_name
 from tests.fixtures import CLAUDE_SESSION, write_claude_session
@@ -28,10 +28,10 @@ def _all_files(root: Path) -> set[str]:
 def test_relative_rejects_paths_that_leave_the_root(tmp_path: Path) -> None:
     root = tmp_path / "proj"
     root.mkdir()
-    assert _relative(f"{root}/../../x", root) is None
-    assert _relative(f"{root}/a/../../x", root) is None
-    assert _relative(str(tmp_path / "other" / "x"), root) is None
-    assert _relative(f"{root}/a/../b.py", root) == "b.py"
+    assert relative_to_repo(f"{root}/../../x", root) is None
+    assert relative_to_repo(f"{root}/a/../../x", root) is None
+    assert relative_to_repo(str(tmp_path / "other" / "x"), root) is None
+    assert relative_to_repo(f"{root}/a/../b.py", root) == "b.py"
 
 
 def test_traversing_log_path_is_outside_repo_and_never_written(env: Path) -> None:

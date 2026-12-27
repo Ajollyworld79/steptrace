@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { components } from "../api/schema";
 import { useOps } from "../context";
 import { formatDateTime } from "../format";
-import { baseName } from "../paths";
+import { baseName, shownPath } from "../paths";
 import { Combobox, type Option } from "./Combobox";
 
 type RunSummary = components["schemas"]["RunSummary"];
@@ -62,6 +62,37 @@ export function SessionPicker({ allowEmpty, ...props }: PickerProps & { allowEmp
       options={options}
       loading={runs === null && !failed}
       placeholder="Search sessions by title, project or id"
+    />
+  );
+}
+
+/** Suggests the folders sessions ran in, latest first; any path is allowed. */
+export function FolderPicker(props: PickerProps) {
+  const ops = useOps();
+  const [folders, setFolders] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    ops
+      .sessions()
+      .then((runs) => live && setFolders([...new Set(runs.flatMap((r) => (r.cwd ? [r.cwd] : [])))]))
+      .catch(() => live && setFolders([]));
+    return () => {
+      live = false;
+    };
+  }, [ops]);
+
+  const options = useMemo<Option[]>(
+    () => (folders ?? []).map((f) => ({ value: f, label: baseName(f), detail: shownPath(f) })),
+    [folders],
+  );
+  return (
+    <Combobox
+      {...props}
+      mode="free"
+      options={options}
+      loading={folders === null}
+      placeholder="The project's folder"
     />
   );
 }

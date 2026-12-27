@@ -316,6 +316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ops/why": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find what broke a test that used to pass: the commit, and the agent's step. */
+        post: operations["why"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/password": {
         parameters: {
             query?: never;
@@ -497,6 +514,45 @@ export interface components {
             unknown: string[];
             /** Written */
             written: string[];
+        };
+        /** CommitInfo */
+        CommitInfo: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Hash */
+            hash: string;
+            /** Subject */
+            subject: string;
+        };
+        /** CommitProbe */
+        CommitProbe: {
+            /**
+             * Cached
+             * @default false
+             */
+            cached: boolean;
+            commit: components["schemas"]["CommitInfo"] | null;
+            /**
+             * Flaky
+             * @default false
+             */
+            flaky: boolean;
+            /** Outcomes */
+            outcomes: components["schemas"]["Verdict"][];
+            /**
+             * Output
+             * @default
+             */
+            output: string;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            verdict: components["schemas"]["Verdict"];
         };
         /** DemoInput */
         DemoInput: Record<string, never>;
@@ -1170,6 +1226,80 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** WhyInput */
+        WhyInput: {
+            /**
+             * Repo
+             * @description The project's folder; the test runs from there. Default: the current one.
+             */
+            repo?: string | null;
+            /**
+             * Runs
+             * @description Runs per state; the majority wins.
+             * @default 1
+             */
+            runs: number;
+            /**
+             * Setup
+             * @description Shell command run before the test in each state (e.g. npm ci).
+             */
+            setup?: string | null;
+            /**
+             * Test
+             * @description Shell command that fails now and used to pass: exit 0 = good, 125 = skip, anything else = bad. It runs in a clone of the repository.
+             */
+            test: string;
+            /**
+             * Timeout
+             * @description Seconds per run; a timeout counts as skip.
+             * @default 300
+             */
+            timeout: number;
+        };
+        /** WhyOutput */
+        WhyOutput: {
+            /** Candidates */
+            candidates?: components["schemas"]["CommitInfo"][];
+            culprit?: components["schemas"]["CommitInfo"] | null;
+            /**
+             * Diff
+             * @default
+             */
+            diff: string;
+            /** Files */
+            files?: string[];
+            last_good?: components["schemas"]["CommitInfo"] | null;
+            /** Probes */
+            probes: components["schemas"]["CommitProbe"][];
+            /** Repo */
+            repo: string;
+            /**
+             * Report
+             * @default
+             */
+            report: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "found" | "passes_now" | "never_passed" | "inconclusive";
+            session?: components["schemas"]["BisectOutput"] | null;
+            /** Session Title */
+            session_title?: string | null;
+            /** Setup */
+            setup: string | null;
+            /** Test */
+            test: string;
+            /**
+             * Uncommitted
+             * @default false
+             */
+            uncommitted: boolean;
+            /** Warnings */
+            warnings?: string[];
+            /** Workdir */
+            workdir: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1719,6 +1849,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionOutput"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    why: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhyOutput"];
                 };
             };
             /** @description Validation Error */

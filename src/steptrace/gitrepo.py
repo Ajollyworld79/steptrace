@@ -62,6 +62,24 @@ def _git(cwd: Path, *args: str, input: bytes | None = None) -> bytes:
     return proc.stdout
 
 
+def common_dir(path: Path) -> Path | None:
+    """The repository's own git folder, which all its worktrees share."""
+    if not path.is_dir():
+        return None
+    try:
+        out = _git(path, "rev-parse", "--git-common-dir").decode().strip()
+    except GitError:
+        return None
+    return (path / out).resolve()
+
+
+@dataclass(frozen=True)
+class Commit:
+    hash: str
+    at: datetime
+    subject: str
+
+
 def toplevel(path: Path) -> Path | None:
     if not path.is_dir():
         return None
@@ -96,6 +114,69 @@ class Repo:
             if out:
                 return out
         return None
+
+    def history(self, limit: int) -> list[Commit]:
+        """HEAD and the commits before it on the same branch, newest first."""
+        out = _git(
+            self.root, "log", "--first-parent", f"--max-count={limit}", "-z",
+            "--format=%H%n%cI%n%s", "HEAD",
+        ).decode(errors="replace")  # fmt: skip
+        commits = []
+        for entry in out.split("\0"):
+            if entry:
+                hash_, at, subject = entry.split("\n", 2)
+                commits.append(Commit(hash_, datetime.fromisoformat(at), subject.strip()))
+        return commits
+
+    def commit(self, commit: str) -> Commit:
+        out = _git(self.root, "show", "--no-patch", "--format=%cI%n%s", commit)
+        at, _, subject = out.decode(errors="replace").partition("\n")
+        return Commit(commit, datetime.fromisoformat(at), subject.strip())
+
+    def bisect_order(self, bad: str, good: list[str]) -> list[str]:
+        """Commits that may have introduced what `bad` has and `good` lack, the one that
+        halves them best first. `bad` itself is among them."""
+        out = _git(self.root, "rev-list", "--bisect-all", bad, *(f"^{g}" for g in good))
+        return [line.split()[0] for line in out.decode().splitlines() if line]
+
+    def parent(self, commit: str) -> str:
+        """The first parent, or the empty tree for the very first commit."""
+        try:
+            return _git(self.root, "rev-parse", "--verify", f"{commit}^").decode().strip()
+        except GitError:
+            return (
+                _git(self.root, "hash-object", "-t", "tree", "--stdin", input=b"").decode().strip()
+            )
+
+    def changes(self, old: str, new: str | None = None) -> list[str]:
+        """Tracked files that differ between two commits, or a commit and the files on disk."""
+        return self._paths(
+            "diff", "--name-only", "--no-renames", "-z", old, *([new] if new else [])
+        )
+
+    def diff(self, old: str, new: str | None = None) -> str:
+        args = ["--no-color", "--no-ext-diff", "--no-textconv", old, *([new] if new else [])]
+        return _git(self.root, "--no-optional-locks", "diff", *args).decode(errors="replace")
+
+    def untracked(self) -> list[str]:
+        """New files git does not ignore."""
+        return self._paths("ls-files", "--others", "--exclude-standard", "-z")
+
+    def tracked(self, commit: str, paths: list[str]) -> set[str]:
+        """Those of `paths` that exist at `commit`."""
+        return set(self._paths("ls-tree", "-r", "--name-only", "-z", commit, "--", *paths))
+
+    def _paths(self, *args: str) -> list[str]:
+        # Reading must not touch the user's repository, not even to refresh its index.
+        out = _git(self.root, "--no-optional-locks", *args)
+        return [p for p in out.decode(errors="surrogateescape").split("\0") if p]
+
+    def switch_to(self, commit: str) -> None:
+        """Only for steptrace's own clones: discards everything but ignored files."""
+        if not valid_commit(commit):
+            raise GitError(f"not a commit id: {commit!r}")
+        _git(self.root, "checkout", "--quiet", "--force", "--detach", commit)
+        _git(self.root, "clean", "--quiet", "--force", "-d")
 
     def read_files(self, commit: str, paths: list[str]) -> dict[str, bytes | None]:
         """Contents at `commit` as a checkout would write them (line endings per
@@ -170,7 +251,7 @@ class Repo:
 REMEMBERED = "repos.json"
 
 
-def _remembered(home: Path) -> dict[str, str]:
+def moved_repos(home: Path) -> dict[str, str]:
     try:
         data = json.loads((home / REMEMBERED).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -179,7 +260,7 @@ def _remembered(home: Path) -> dict[str, str]:
 
 
 def remember(home: Path, cwd: str, root: Path) -> None:
-    data = _remembered(home)
+    data = moved_repos(home)
     if data.get(cwd) == str(root):
         return
     data[cwd] = str(root)
@@ -226,7 +307,7 @@ def locate(
     candidates: list[tuple[Path, str]] = []
     if explicit:
         candidates.append((Path(explicit).expanduser(), "given with --repo"))
-    if cwd in (remembered := _remembered(home)):
+    if cwd in (remembered := moved_repos(home)):
         candidates.append((Path(remembered[cwd]), "remembered move"))
     candidates.append((old, "session cwd"))
     candidates += [(d / old.name, "found by name") for d in _search_dirs()]

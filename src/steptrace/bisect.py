@@ -19,9 +19,10 @@ import subprocess
 import sys
 import time
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal, NamedTuple, Protocol, cast
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
@@ -62,6 +63,19 @@ CACHE_VERSION = 2
 
 type Verdict = Literal["pass", "fail", "skip"]
 VERDICTS: tuple[Verdict, ...] = ("pass", "fail", "skip")
+
+
+class TestSettings(Protocol):
+    """How to run the test; `bisect` and `why` both take these."""
+
+    @property
+    def test(self) -> str: ...
+    @property
+    def setup(self) -> str | None: ...
+    @property
+    def runs(self) -> int: ...
+    @property
+    def timeout(self) -> int: ...
 
 
 class BisectInput(BaseModel):
@@ -237,7 +251,8 @@ def editable_sources(command: str, repo: Path, clone: Path) -> list[Path]:
     """The clone's counterparts of source folders that a virtualenv in `command` links to.
 
     A project installed in its own virtualenv in editable mode is imported from the real
-    repository, so without these on PYTHONPATH every state would test the same code.
+    repository, so without these on PYTHONPATH every state would test the same code. The
+    virtualenv is found by path, or on PATH when it is activated.
     """
     try:
         words = shlex.split(command)
@@ -245,7 +260,8 @@ def editable_sources(command: str, repo: Path, clone: Path) -> list[Path]:
         return []
     repo = repo.resolve()
     sources: dict[Path, None] = {}
-    for venv in {Path(word).parent.parent for word in words if "/" in word}:
+    programs = [word if "/" in word else shutil.which(word) for word in words]
+    for venv in {Path(program).parent.parent for program in programs if program}:
         if not venv.is_absolute() or not (venv / "pyvenv.cfg").is_file():
             continue
         for site in (*venv.glob("lib/python*/site-packages"), venv / "Lib" / "site-packages"):
@@ -275,14 +291,27 @@ def verdict_of(outcomes: list[Verdict]) -> tuple[Verdict, bool]:
     return "skip", flaky
 
 
-class Workdir:
-    """One clone at the base commit, switched between states by rewriting touched files."""
+class ExtraFile(NamedTuple):
+    """A file from the user's working tree to put into a clone, as it was when read."""
 
-    def __init__(self, path: Path, repo: Repo, recon: Reconstruction, blobs: BlobStore) -> None:
+    data: bytes
+    mode: int
+
+
+def digest_of(extra: Mapping[str, ExtraFile | None]) -> str:
+    digest = hashlib.sha256()
+    for path, file in sorted(extra.items()):
+        content = hashlib.sha256(file.data).hexdigest() if file else "deleted"
+        digest.update(f"{path}\0{content}\n".encode(errors="surrogateescape"))
+    return digest.hexdigest()
+
+
+class Clone:
+    """A clone of the user's repository that steptrace may change and run tests in."""
+
+    def __init__(self, path: Path, repo: Repo, commit: str, note: dict[str, str]) -> None:
         self.path = path
-        self.blobs = blobs
         self.clone = Repo(path)
-        self.base_commit = recon.base_commit
         marker = path / ".git" / MARKER
         self.used_at = time.time() if path.exists() else 0.0
         """When a command last ran here; an earlier bisect may have just finished."""
@@ -290,46 +319,28 @@ class Workdir:
             raise OperationError(f"{path} exists and was not created by steptrace bisect.")
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
-            repo.clone_at(path, recon.base_commit)
-            marker.write_text(
-                json.dumps({"run": recon.run_id, "base": recon.base_commit}), encoding="utf-8"
+            repo.clone_at(path, commit)
+            marker.write_text(json.dumps(note), encoding="utf-8")
+
+    def _target(self, path: str) -> Path:
+        target = self.path / path
+        if not inside(self.path, target):
+            raise OperationError(
+                f"{path} resolves outside the bisect clone (a symlinked folder); "
+                "refusing to write there."
             )
-        paths = sorted({v.path for v in recon.versions})
-        self.base = repo.read_files(recon.base_commit, paths)
-        self.current: str | None = None
+        return target
 
-    def switch(self, state: State) -> None:
-        """Writes `state`'s files.
-
-        Tracked files the session never touches are reset too, in case an earlier test
-        run (a formatter, a code generator) changed them.
-        """
-        self._wait_for_new_second()
-        stray = [p for p in self.clone.modified_paths() if p not in state.files]
-        if stray:
-            self.clone.restore(self.base_commit, stray)
-            for path in stray:
-                self._stamp(self.path / path)
-        for path, version in state.files.items():
-            target = self.path / path
-            if not inside(self.path, target):
-                raise OperationError(
-                    f"{path} resolves outside the bisect clone (a symlinked folder); "
-                    "refusing to write there."
-                )
-            if version is None:
-                content = self.base.get(path)
-            elif version.blob is None:
-                content = None
-            else:
-                content = self.blobs.get(version.blob).encode()
-            if content is None:
+    def place(self, extra: Mapping[str, ExtraFile | None]) -> None:
+        for path, file in extra.items():
+            target = self._target(path)
+            if file is None:
                 target.unlink(missing_ok=True)
-            elif not target.is_file() or target.read_bytes() != content:
+            elif not target.is_file() or target.read_bytes() != file.data:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(content)
+                target.write_bytes(file.data)
+                target.chmod(file.mode)
                 self._stamp(target)
-        self.current = state.signature()
 
     def _wait_for_new_second(self) -> None:
         """Lets files written now get a later whole second than anything built before.
@@ -347,6 +358,61 @@ class Workdir:
         earliest = int(self.used_at) + 1
         if self.used_at and target.is_file() and target.stat().st_mtime < earliest:
             os.utime(target, (earliest, earliest))
+
+
+class Workdir(Clone):
+    """One clone at the base commit, switched between states by rewriting touched files."""
+
+    def __init__(
+        self,
+        path: Path,
+        repo: Repo,
+        recon: Reconstruction,
+        blobs: BlobStore,
+        extra: Mapping[str, ExtraFile] | None = None,
+    ) -> None:
+        note = {"run": recon.run_id, "base": recon.base_commit}
+        super().__init__(path, repo, recon.base_commit, note)
+        self.blobs = blobs
+        self.base_commit = recon.base_commit
+        self.extra = extra or {}
+        """Files that stay the same in every state, whatever the session did to them."""
+        paths = sorted({v.path for v in recon.versions})
+        self.base = repo.read_files(recon.base_commit, paths)
+        self.current: str | None = None
+
+    def switch(self, state: State) -> None:
+        """Writes `state`'s files.
+
+        Tracked files the session never touches are reset too, in case an earlier test
+        run (a formatter, a code generator) changed them.
+        """
+        self._wait_for_new_second()
+        stray = [
+            p for p in self.clone.modified_paths() if p not in state.files and p not in self.extra
+        ]
+        if stray:
+            self.clone.restore(self.base_commit, stray)
+            for path in stray:
+                self._stamp(self.path / path)
+        for path, version in state.files.items():
+            target = self._target(path)
+            if path in self.extra:
+                continue
+            if version is None:
+                content = self.base.get(path)
+            elif version.blob is None:
+                content = None
+            else:
+                content = self.blobs.get(version.blob).encode()
+            if content is None:
+                target.unlink(missing_ok=True)
+            elif not target.is_file() or target.read_bytes() != content:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(content)
+                self._stamp(target)
+        self.place(self.extra)
+        self.current = state.signature()
 
 
 def _git_bash() -> str | None:
@@ -413,7 +479,47 @@ def _shell(
     return code, out.decode(errors="replace")[-OUTPUT_TAIL:], time.monotonic() - started
 
 
-class _Cache:
+class Outcome(NamedTuple):
+    verdict: Verdict
+    outcomes: list[Verdict]
+    flaky: bool
+    seconds: float
+    output: str
+
+
+def run_test(args: TestSettings, cwd: Path, env: dict[str, str] | None) -> Outcome:
+    """Runs the setup command and the test in one state of the code."""
+    outcomes: list[Verdict] = []
+    output = ""
+    total = 0.0
+    if args.setup:
+        code, output, seconds = _shell(args.setup, cwd, args.timeout, env)
+        total += seconds
+        if code != 0:
+            reason = "timed out" if code is None else f"exited {code}"
+            skips: list[Verdict] = ["skip"] * args.runs
+            return Outcome("skip", skips, False, total, f"setup {reason}\n{output}")
+    for _ in range(args.runs):
+        code, output, seconds = _shell(args.test, cwd, args.timeout, env)
+        total += seconds
+        outcomes.append(
+            "skip" if code is None or code == SKIP_EXIT else "pass" if code == 0 else "fail"
+        )
+    verdict, flaky = verdict_of(outcomes)
+    return Outcome(verdict, outcomes, flaky, round(total, 2), output)
+
+
+def clone_environment(command: str, repo: Path, clone: Path) -> dict[str, str] | None:
+    """The environment that makes `command` test the clone's code; None for the current one."""
+    sources = editable_sources(command, repo, clone)
+    if not sources:
+        return None
+    inherited = os.environ.get("PYTHONPATH")
+    paths = [str(s) for s in sources] + ([inherited] if inherited else [])
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(paths)}
+
+
+class OutcomeCache:
     """Test outcomes per (command, setup, state) for one session."""
 
     def __init__(self, path: Path) -> None:
@@ -439,7 +545,7 @@ class _Cache:
         tmp.replace(self.path)
 
 
-class _Bisect:
+class SessionBisect:
     def __init__(
         self,
         args: BisectInput,
@@ -447,34 +553,40 @@ class _Bisect:
         recon: Reconstruction,
         settings: Settings,
         progress: Progress,
+        *,
+        extra: Mapping[str, ExtraFile] | None = None,
+        folder: str | None = None,
     ) -> None:
+        """`extra` files are the same in every state. `folder`, relative to the repository,
+        is where the test runs instead of where the agent ran."""
         self.args = args
         self.run = run
         self.recon = recon
         self.progress = progress
         self.states = build_states(recon)
-        key = hashlib.sha256(f"{recon.base_commit}:{recon.repo}".encode()).hexdigest()[:12]
+        # Extra files get a clone of their own, so none is left behind for other bisects.
+        self.variant = [digest_of(extra)] if extra else []
+        where = ":".join([recon.base_commit, recon.repo, *self.variant])
+        key = hashlib.sha256(where.encode()).hexdigest()[:12]
         short = safe_name(run.short_id or run.session_id[:12])
         self.workdir = Workdir(
             settings.home / "bisect" / f"{short}-{key}",
             Repo(Path(recon.repo)),
             recon,
             BlobStore(settings.home / "blobs"),
+            extra,
         )
-        self.cwd = self._test_cwd()
-        self.env = self._environment()
-        self.cache = _Cache(
+        if folder is None:
+            self.cwd = self._test_cwd()
+        else:
+            self.variant.append(folder)
+            chosen = self.workdir.path / folder
+            self.cwd = chosen if chosen.is_dir() else self.workdir.path
+        self.env = clone_environment(args.test, Path(recon.repo), self.workdir.path)
+        self.cache = OutcomeCache(
             settings.home / "cache" / "bisect" / f"{run.agent}-{safe_name(run.session_id)}.json"
         )
         self.probes: dict[int, Probe] = {}
-
-    def _environment(self) -> dict[str, str] | None:
-        sources = editable_sources(self.args.test, Path(self.recon.repo), self.workdir.path)
-        if not sources:
-            return None
-        inherited = os.environ.get("PYTHONPATH")
-        paths = [str(s) for s in sources] + ([inherited] if inherited else [])
-        return {**os.environ, "PYTHONPATH": os.pathsep.join(paths)}
 
     def _test_cwd(self) -> Path:
         """Run where the agent ran: the session cwd's place inside the repository."""
@@ -496,7 +608,9 @@ class _Bisect:
         state = self.states[i]
         where = "base commit" if state.step is None else f"step #{state.step}"
         key = hashlib.sha256(
-            json.dumps([CACHE_VERSION, self.args.test, self.args.setup, state.signature()]).encode()
+            json.dumps(
+                [CACHE_VERSION, self.args.test, self.args.setup, state.signature(), *self.variant]
+            ).encode()
         ).hexdigest()
         cached = self.cache.get(key)
         if cached is not None and len(cached[0]) >= self.args.runs:
@@ -511,7 +625,8 @@ class _Bisect:
                 f"Testing state after {where}", data={"step": state.step, "phase": "testing"}
             )
             self.workdir.switch(state)
-            probe = self._execute(i, state.step)
+            outcome = run_test(self.args, self.cwd, self.env)
+            probe = Probe(state=i, step=state.step, **outcome._asdict())
             self.workdir.used_at = max(self.workdir.used_at, time.time())
             self.cache.put(key, {"outcomes": probe.outcomes, "output": probe.output})
         probe.inexact = sorted(state.inexact)
@@ -521,31 +636,6 @@ class _Bisect:
         )
         self.probes[i] = probe
         return probe
-
-    def _execute(self, i: int, step: int | None) -> Probe:
-        outcomes: list[Verdict] = []
-        output = ""
-        total = 0.0
-        if self.args.setup:
-            code, output, seconds = _shell(self.args.setup, self.cwd, self.args.timeout, self.env)
-            total += seconds
-            if code != 0:
-                reason = "timed out" if code is None else f"exited {code}"
-                return Probe(
-                    state=i, step=step, verdict="skip", outcomes=["skip"] * self.args.runs,
-                    seconds=total, output=f"setup {reason}\n{output}",
-                )  # fmt: skip
-        for _ in range(self.args.runs):
-            code, output, seconds = _shell(self.args.test, self.cwd, self.args.timeout, self.env)
-            total += seconds
-            outcomes.append(
-                "skip" if code is None or code == SKIP_EXIT else "pass" if code == 0 else "fail"
-            )
-        verdict, flaky = verdict_of(outcomes)
-        return Probe(
-            state=i, step=step, verdict=verdict, outcomes=outcomes, flaky=flaky,
-            seconds=round(total, 2), output=output,
-        )  # fmt: skip
 
     def search(self) -> BisectOutput:
         last = len(self.states) - 1
@@ -811,7 +901,7 @@ def _bisect(args: BisectInput, progress: Progress) -> BisectOutput:
     run = load_run(settings, resolve(settings, args.run))
     progress("Rebuilding files from the log")
     recon = load_reconstruction(run, settings, args.repo)
-    return _Bisect(args, run, recon, settings, progress).search()
+    return SessionBisect(args, run, recon, settings, progress).search()
 
 
 def _headline(out: BisectOutput) -> str:
@@ -833,7 +923,7 @@ def _headline(out: BisectOutput) -> str:
     }[out.result]
 
 
-def _render(out: BisectOutput) -> RenderableType:
+def render_bisect(out: BisectOutput) -> RenderableType:
     style = {"found": "bold red", "no_failure": "bold green", "fails_at_start": "bold yellow"}
     tested = sum(not p.cached for p in out.probes)
     parts: list[RenderableType] = [
@@ -881,7 +971,7 @@ OPERATIONS: list[AnyOperation] = [
             input_model=BisectInput,
             output_model=BisectOutput,
             run=_bisect,
-            render=_render,
+            render=render_bisect,
             markdown=lambda out: out.report,
             long_running=True,
         )

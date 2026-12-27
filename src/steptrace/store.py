@@ -25,7 +25,7 @@ from steptrace.adapters.pi import PiAdapter
 from steptrace.model import Agent, Run, RunSummary
 from steptrace.operations import OperationError
 
-PARSER_VERSION = 2
+PARSER_VERSION = 3
 """Bump when adapter output changes so cached runs are re-parsed."""
 
 ADAPTERS: dict[Agent, Adapter] = {

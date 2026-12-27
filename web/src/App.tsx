@@ -39,7 +39,7 @@ interface Page {
 const SECTIONS: { title: string; items: Record<string, string> }[] = [
   { title: "Start here", items: { demo: "Demo", skill: "Agent skill" } },
   { title: "Sessions", items: { ls: "All sessions", show: "Timeline", step: "Step details" } },
-  { title: "Find the bug", items: { bisect: "Bisect", tests: "Test commands" } },
+  { title: "Find the bug", items: { why: "What broke it?", bisect: "Bisect", tests: "Test commands" } },
   { title: "Rebuild files", items: { verify: "Verify", checkout: "Checkout", doctor: "Doctor" } },
   { title: "More", items: {} },
   { title: "Settings", items: { folders: "Session folders" } },
