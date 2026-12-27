@@ -38,7 +38,7 @@ interface Page {
 /** Sidebar sections and friendlier titles; operations not listed here go under "More". */
 const SECTIONS: { title: string; items: Record<string, string> }[] = [
   { title: "Start here", items: { demo: "Demo", skill: "Agent skill" } },
-  { title: "Sessions", items: { ls: "All sessions", show: "Timeline", step: "Step details" } },
+  { title: "Sessions", items: { ls: "All sessions", show: "Timeline", step: "Step details", history: "File history" } },
   { title: "Find the bug", items: { why: "What broke it?", bisect: "Bisect", tests: "Test commands" } },
   { title: "Rebuild files", items: { verify: "Verify", checkout: "Checkout", doctor: "Doctor" } },
   { title: "More", items: {} },

@@ -6,6 +6,8 @@
   when it broke or in which session. It searches the git history and changes that are not
   committed yet, then names the step of the agent session that did it when a log shows it. The
   test can be a new one that is not committed. In the web UI it is **What broke it?**.
+- New: `steptrace history <file>` shows who changed a file, when and why: the commits and what
+  each request made an agent do to it, across all sessions. In the web UI it is **File history**.
 - The skill now starts with `steptrace why`, so your agent no longer has to pick a session. Save
   it again to update it.
 - Fixed: commands that failed in Codex sessions were shown as ok.

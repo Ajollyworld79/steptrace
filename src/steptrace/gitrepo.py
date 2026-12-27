@@ -80,6 +80,15 @@ class Commit:
     subject: str
 
 
+@dataclass(frozen=True)
+class FileCommit:
+    commit: Commit
+    path: str
+    """What the file was called then."""
+    added: int
+    removed: int
+
+
 def toplevel(path: Path) -> Path | None:
     if not path.is_dir():
         return None
@@ -132,6 +141,25 @@ class Repo:
         out = _git(self.root, "show", "--no-patch", "--format=%cI%n%s", commit)
         at, _, subject = out.decode(errors="replace").partition("\n")
         return Commit(commit, datetime.fromisoformat(at), subject.strip())
+
+    def file_history(self, path: str) -> list[FileCommit]:
+        """Commits that changed a file, newest first, also under its earlier names."""
+        out = _git(
+            self.root, "log", "--follow", "--numstat", "-z", "--format=%x01%H%x00%cI%x00%s",
+            "HEAD", "--", path,
+        ).decode(errors="replace")  # fmt: skip
+        found = []
+        for entry in out.split("\1")[1:]:
+            hash_, at, subject, *stat = entry.split("\0")
+            counts = stat[0].strip("\n").split("\t") if stat else []
+            if len(counts) != 3:
+                continue  # a merge that did not change the file itself
+            added, removed, name = counts
+            commit = Commit(hash_, datetime.fromisoformat(at), subject.strip())
+            lines = [int(n) if n.isdigit() else 0 for n in (added, removed)]  # "-": binary
+            # A rename has an empty name here, then the old and the new one.
+            found.append(FileCommit(commit, name or stat[2], *lines))
+        return found
 
     def bisect_order(self, bad: str, good: list[str]) -> list[str]:
         """Commits that may have introduced what `bad` has and `good` lack, the one that

@@ -5,6 +5,7 @@ import type { components } from "./api/schema";
 import { BisectView } from "./components/BisectView";
 import { DemoView } from "./components/DemoView";
 import { FoldersView } from "./components/FoldersView";
+import { HistoryView } from "./components/HistoryView";
 import { RunList } from "./components/RunList";
 import { CheckoutView, DoctorView, VerifyView } from "./components/StateViews";
 import { StepDetailView } from "./components/StepDetailView";
@@ -29,6 +30,7 @@ const renderers: Record<string, (out: JsonObject) => ReactNode> = {
   doctor: (out) => <DoctorView out={out as unknown as Schemas["DoctorOutput"]} />,
   why: (out) => <WhyView out={out as unknown as Schemas["WhyOutput"]} />,
   bisect: (out) => <BisectView out={out as unknown as Schemas["BisectOutput"]} />,
+  history: (out) => <HistoryView out={out as unknown as Schemas["HistoryOutput"]} />,
   demo: (out) => <DemoView out={out as unknown as Schemas["DemoOutput"]} />,
   folders: (out) => <FoldersView out={out as unknown as Schemas["FoldersOutput"]} />,
 };

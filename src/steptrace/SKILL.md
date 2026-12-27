@@ -41,6 +41,14 @@ Take "Reasons for doubt" seriously: check that the change really explains the fa
 
 **4. Fix it.** Edit the real repository, not a clone. The code may have changed since, so find the cause in the current files. Keep what the change set out to do and fix only what it broke. Run the test until it passes. Then tell the user what broke it and when, what the change was meant to do, and what you changed.
 
+## See who changed a file, and why
+
+```sh
+steptrace history src/app.py
+```
+
+Lists its commits and what each user request made an agent do to it, across all sessions, newest first. Good when there is nothing to test, or before you change code you do not understand.
+
 ## Pick a session
 
 The commands below need a session's id:

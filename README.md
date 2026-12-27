@@ -55,6 +55,7 @@ Every command works the same in the terminal and in the web UI.
 |---|---|
 | `ls`, `show`, `step` | Sessions, newest first; a session's timeline of messages, tool calls and file changes; one step in full with its diffs. |
 | `why "<cmd>"` | What broke a test that used to pass: the commit or uncommitted change, found through the git history, and the step of the agent session that made it when a log shows it. |
+| `history <file>` | Who changed a file, when and why: its commits, and what each request made an agent do to it, across all sessions. |
 | `bisect <id> --test "<cmd>"` | The first step after which the test fails, with its diff, the user's request and the agent's reasoning. It warns when unlogged shell commands in between, or files it could not rebuild exactly, could be the real cause. `--runs`, `--setup`, `--timeout` and `--linear` cover flaky, slow and non-monotonic tests. |
 | `skill` | A skill for your coding agent: ask it "what broke the tests?" and it runs steptrace and fixes the bug itself. |
 | `tests <id>` | Test commands to bisect with: the ones the agent ran most, then those the repository declares (`package.json`, pytest, `Makefile`, Cargo, Go, Maven, Gradle, .NET and more). Any command works, in any language: bisect only looks at its exit code. |
@@ -135,7 +136,7 @@ To hear about an agent's log format change the day it happens, run `uv run scrip
 steptrace does one thing: it finds the change that broke your code, from the git history and the logs that are already there. It is a tool to have around, for you or your agent to pick up when needed.
 
 - **Now: reliability.** Rebuild more real sessions exactly, and keep up when a core agent changes its log format.
-- **Next: there when needed.** Agents that reach for steptrace by themselves when they are stuck, and the history of a file across all sessions: who changed it, when and why.
+- **Next: there when needed.** Agents that reach for steptrace by themselves when they are stuck.
 - **Maybe, if people ask for it:** an easier way to continue from the last good step.
 
 ## License

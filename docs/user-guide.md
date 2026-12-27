@@ -62,6 +62,10 @@ Then try it on your own work: **All sessions** / `steptrace ls`.
 
 Credentials in session logs are shown as `[REDACTED]` everywhere: in the terminal, in `--json` output and in the UI. That covers API keys, tokens, passwords, `Authorization` headers, passwords in URLs and private keys. Paths in your home folder are shown as `~/…`. Rebuilds still use the real text, so diffs apply exactly.
 
+## The history of one file
+
+**File history** / `steptrace history <file>` lists everything that changed a file, newest first: its commits, and what each of your requests made an agent do to it, in any session on this machine. It works without a test, for files that are deleted by now, and for files that were renamed in git. Run it in the project's folder, or give that with `--repo`. Open a change with `steptrace step <id> <n>`. Changes made by shell commands are not in it until they are committed, because the logs do not record them.
+
 ## Checking a rebuild
 
 **Verify** / `steptrace verify <id>` rebuilds every file the session changed and checks each change against whatever the log can prove:
@@ -240,6 +244,7 @@ Everything steptrace writes lives in `~/.steptrace`; set `STEPTRACE_HOME` to use
 | Timeline | `steptrace show` | One session, step by step. |
 | Step details | `steptrace step` | One step in full: input, result and diffs. |
 | What broke it? | `steptrace why` | Finds what broke a test that used to pass: the commit and the agent's step. |
+| File history | `steptrace history` | Who changed a file, when and why, across commits and sessions. |
 | Bisect | `steptrace bisect` | Finds the first step of one session after which a test fails. |
 | Test commands | `steptrace tests` | Suggests test commands for bisect. |
 | Checkout | `steptrace checkout` | The repository as it was right after a step, in a separate clone. |

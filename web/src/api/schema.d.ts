@@ -197,6 +197,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ops/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show who changed a file, when and why, across commits and all sessions. */
+        post: operations["history"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ops/ls": {
         parameters: {
             query?: never;
@@ -676,6 +693,40 @@ export interface components {
         };
         /** @enum {string} */
         FidelityStatus: "ok" | "uncertain" | "mismatch" | "opaque";
+        /**
+         * FileChange
+         * @description A commit, or what one request in a session made the agent change.
+         */
+        FileChange: {
+            /** Added */
+            added: number;
+            /** Agent */
+            agent?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Commit */
+            commit?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "commit" | "session";
+            /** Removed */
+            removed: number;
+            /** Run Id */
+            run_id?: string | null;
+            /** Short Id */
+            short_id?: string | null;
+            /** Steps */
+            steps?: number[];
+            /** Text */
+            text: string;
+            /** Title */
+            title?: string | null;
+        };
         /** FileDiff */
         FileDiff: {
             /** Diff */
@@ -761,6 +812,38 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryInput */
+        HistoryInput: {
+            /**
+             * File
+             * @description The file, also one that is deleted by now, from the project's folder.
+             */
+            file: string;
+            /**
+             * Limit
+             * @description Maximum number of changes.
+             * @default 30
+             */
+            limit: number;
+            /**
+             * Repo
+             * @description The project's folder. Default: the current one.
+             */
+            repo?: string | null;
+        };
+        /** HistoryOutput */
+        HistoryOutput: {
+            /** Changes */
+            changes: components["schemas"]["FileChange"][];
+            /** File */
+            file: string;
+            /** Names */
+            names: string[];
+            /** Repo */
+            repo: string;
+            /** Total */
+            total: number;
         };
         /** JobStarted */
         JobStarted: {
@@ -1618,6 +1701,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoldersOutput"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoryInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryOutput"];
                 };
             };
             /** @description Validation Error */

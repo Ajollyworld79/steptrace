@@ -15,7 +15,6 @@ import json
 import shlex
 import stat
 import time
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -43,8 +42,8 @@ from steptrace.bisect import (
     run_test,
     verdict_of,
 )
-from steptrace.gitrepo import Commit, GitError, Repo, common_dir, moved_repos, toplevel
-from steptrace.model import Run, RunSummary
+from steptrace.gitrepo import Commit, GitError, Repo
+from steptrace.model import Run
 from steptrace.operations import (
     CHOICES,
     POSITIONAL,
@@ -54,9 +53,10 @@ from steptrace.operations import (
     Progress,
     erase,
 )
+from steptrace.project import project_folder, project_sessions
 from steptrace.reconstruct import load_reconstruction, relative_to_repo
 from steptrace.report import commit_report
-from steptrace.store import Settings, list_runs, load_run
+from steptrace.store import Settings, load_run
 from steptrace.test_commands import absolutize, last_passed
 
 MAX_HISTORY = 5000
@@ -159,28 +159,12 @@ class CommitClone(Clone):
         self.placed = set(extra)
 
 
-@dataclass(frozen=True)
-class _Session:
-    run: Run
-    repo: str | None
-    """Where the repository is now, when that is not where the session ran."""
-    root: Path
-    """The repository when the session ran; its paths are below it."""
-
-
 class _Why:
     def __init__(self, args: WhyInput, settings: Settings, progress: Progress) -> None:
-        folder = Path(args.repo or ".").expanduser().resolve()
-        root = toplevel(folder)
-        if root is None:
-            raise OperationError(
-                f"{folder} is not in a git repository. Run this in the project's folder, or give"
-                " it with --repo."
-            )
+        folder, self.root = project_folder(args.repo)
         self.args = args.model_copy(update={"test": absolutize(args.test.strip(), folder)})
         self.settings = settings
         self.progress = progress
-        self.root = root.resolve()
         self.repo = Repo(self.root)
         self.folder = folder.relative_to(self.root).as_posix()
         self.history = self.repo.history(MAX_HISTORY)
@@ -386,8 +370,8 @@ class _Why:
     def _seen_passing(self) -> int | None:
         """Index of the commit in place when a session last ran this command successfully.
         Only a place to start: what it shows is tested like everything else."""
-        for summary, _, _ in self._summaries(datetime.min.replace(tzinfo=UTC)):
-            run = load_run(self.settings, summary)
+        for session in project_sessions(self.settings, self.root):
+            run = load_run(self.settings, session.summary)
             passed = last_passed(run, self.args.test, self.root / self.folder)
             if passed is not None:
                 return next((i for i, c in enumerate(self.history) if c.at <= passed), None)
@@ -418,54 +402,31 @@ class _Why:
 
     # --------------------------------------------------------------- sessions
 
-    def _summaries(self, since: datetime) -> list[tuple[RunSummary, str | None, Path]]:
-        """This repository's sessions active after `since`, newest first, also from before
-        the repository was moved and from its other worktrees."""
-        mine = common_dir(self.root)
-        moved = moved_repos(self.settings.home)
-        places: dict[str, tuple[bool, str | None, Path]] = {}
-
-        def place(cwd: str) -> tuple[bool, str | None, Path]:
-            here = toplevel(Path(cwd))
-            if here is not None:
-                return common_dir(here) == mine, None, here
-            now = Path(moved.get(cwd, self.root))
-            same = now.is_dir() and common_dir(now) == mine
-            return same and Path(cwd).name == self.root.name, str(self.root), Path(cwd)
-
-        found = []
-        for summary in list_runs(self.settings):
-            if not summary.cwd or summary.ended_at is None or summary.ended_at < since:
-                continue
-            if summary.cwd not in places:
-                places[summary.cwd] = place(summary.cwd)
-            ours, repo, root = places[summary.cwd]
-            if ours:
-                found.append((summary, repo, root))
-        return found
-
-    def _suspects(self, files: set[str], since: datetime, until: datetime) -> list[_Session]:
+    def _suspects(
+        self, files: set[str], since: datetime, until: datetime
+    ) -> list[tuple[Run, str | None]]:
         """Sessions that changed the culprit's files before it, best match first. A session
         whose folder is gone only has the project's name in common, so it comes last."""
         ranked = []
-        for summary, repo, root in self._summaries(since):
-            if summary.started_at and summary.started_at > until:
+        for session in project_sessions(self.settings, self.root, since):
+            started = session.summary.started_at
+            if started and started > until:
                 continue
-            run = load_run(self.settings, summary)
+            run = load_run(self.settings, session.summary)
             matched: set[str] = set()
             latest = since
             for step in run.steps:
                 at = step.ended_at or step.timestamp
                 if not step.effects or at is None or not since <= at <= until:
                     continue
-                paths = {relative_to_repo(e.path, root) for e in step.effects}
+                paths = {relative_to_repo(e.path, session.root) for e in step.effects}
                 if hits := {p for p in paths if p} & files:
                     matched |= hits
                     latest = max(latest, at)
             if matched:
-                ranked.append((repo is None, len(matched), latest, _Session(run, repo, root)))
+                ranked.append((session.repo is None, len(matched), latest, run, session.repo))
         ranked.sort(key=lambda r: r[:3], reverse=True)
-        return [session for *_, session in ranked[:MAX_SESSIONS]]
+        return [(run, repo) for *_, run, repo in ranked[:MAX_SESSIONS]]
 
     def _explain(
         self, files: list[str], since: datetime, until: datetime
@@ -473,16 +434,15 @@ class _Why:
         """The step that made the culprit change, when a session's log can show it."""
         self.progress("Looking for the agent session that made the change")
         checked = []
-        for suspect in self._suspects(set(files), since, until):
-            run = suspect.run
+        for run, repo in self._suspects(set(files), since, until):
             name = f"{run.short_id or run.id} ({run.agent}: {(run.title or 'untitled')[:60]})"
             self.progress(f"Bisecting session {name}")
             args = BisectInput(
                 run=run.id, test=self.args.test, setup=self.args.setup, runs=self.args.runs,
-                timeout=self.args.timeout, repo=suspect.repo,
+                timeout=self.args.timeout, repo=repo,
             )  # fmt: skip
             try:
-                recon = load_reconstruction(run, self.settings, suspect.repo)
+                recon = load_reconstruction(run, self.settings, repo)
                 search = SessionBisect(
                     args, run, recon, self.settings, self.progress,
                     extra=self.overlay, folder=self.folder,
